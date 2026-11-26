@@ -1184,8 +1184,8 @@ function alternarEstilo(){
     </div>
     <div class="g2">
       <div class="card">
-        <div class="ct">Nivel de riesgo (NPR)<span class="help-ico">i</span><span class="help-tip">Distribución por Número de Prioridad de Riesgo: 4 = Alto, 3 = Medio, 2 = Bajo, 1 = Sin evaluar, 0 = No riesgo. Se usa el NPR porque está completo en todos los productos, a diferencia de la columna de texto.</span></div>
-        <div style="height:clamp(200px,28vh,300px)"><canvas id="nrr-riesgo">Riesgo</canvas></div>
+        <div class="ct">Estatus comercial<span class="help-ico">i</span><span class="help-tip">Cuántos productos están comercializados, no comercializados o no disponibles, según la columna Estatus comercial del Smartsheet.</span></div>
+        <div style="height:clamp(200px,28vh,300px)"><canvas id="nrr-comercial">Estatus comercial</canvas></div>
       </div>
       <div class="card">
         <div class="ct">Vencimientos por trimestre<span class="help-ico">i</span><span class="help-tip">Cuántas vigencias vencen en cada trimestre. Selecciona uno o varios años para comparar.</span></div>
@@ -1216,8 +1216,8 @@ function alternarEstilo(){
       </div>
       <div class="tw"><table><thead><tr>
         <th>Producto</th><th>Registro</th><th>Responsable</th><th>Vigencia</th>
-        <th style="text-align:center">Días</th><th>Semáforo</th><th>Riesgo</th>
-        <th style="text-align:center">Crítico</th><th style="text-align:center">Eventos</th>
+        <th style="text-align:center">Días</th><th>Semáforo</th><th>Estatus comercial</th>
+        <th style="text-align:center">Eventos</th>
       </tr></thead><tbody id="nrr-det-body"></tbody></table></div>
     </div>
   </div>
@@ -2401,17 +2401,9 @@ function nrrColSem(s){
   var m={'Vencido':'#7F1D1D','Rojo':'#DC2626','Amarillo':'#D97706','Verde':'#059669'};
   return m[s]||'#CBD5E1';
 }
-function nrrColNpr(n){
-  var m={4:'#DC2626',3:'#D97706',2:'#059669',1:'#94A3B8',0:'#0891B2'};
-  return m[n]||'#CBD5E1';
-}
-function nrrEtiqNpr(n){
-  var m={4:'Alto',3:'Medio',2:'Bajo',1:'Sin evaluar',0:'No riesgo'};
-  return m[n]||'Sin dato';
-}
-function nrrEsCritico(p){
-  var s=String(p.critico||'').toLowerCase();
-  return s==='sí'||s==='si';
+function nrrColCom(c){
+  var m={'Comercializado':'#059669','No Comercializado':'#D97706','No disponible':'#94A3B8','Sin dato':'#CBD5E1'};
+  return m[c]||'#0891B2';
 }
 function nrrEventosDe(rs){
   if(!rs)return [];
@@ -2429,14 +2421,9 @@ function nrrAlertas(p){
     out.push({t:'vencido',ico:'⛔',txt:'Pasó la fecha límite para renovar'+(p.diasRenov!==null?' hace <b>'+Math.abs(Math.round(p.diasRenov))+' días</b>':'')+'.'});
   else if(p.semRenov==='Rojo')
     out.push({t:'rojo',ico:'⏰',txt:'Quedan <b>'+(p.diasRenov!==null?Math.round(p.diasRenov):'pocos')+' días</b> para la fecha límite de renovación.'});
-  if(nrrEsCritico(p))
-    out.push({t:'critico',ico:'🔺',txt:'Marcado como <b>producto crítico</b>.'});
-  if(p.npr===4)
-    out.push({t:'riesgo',ico:'⚠️',txt:'Nivel de riesgo <b>Alto</b> (NPR 4).'});
-  if(p.semCC==='Vencido')
-    out.push({t:'cc',ico:'🧪',txt:'Venció el plazo de la confirmación de caducidad'+(p.diasCC!==null?' hace <b>'+Math.abs(Math.round(p.diasCC))+' días</b>':'')+'.'});
-  else if(p.semCC==='Rojo')
-    out.push({t:'cc',ico:'🧪',txt:'La confirmación de caducidad entra en plazo crítico'+(p.diasCC!==null?' ('+Math.round(p.diasCC)+' días)':'')+'.'});
+  /* confirmación de caducidad: ya no hay columna de semáforo; se considera vencida cuando los días a su fecha son negativos */
+  if(p.diasCC!==null&&p.diasCC<0)
+    out.push({t:'cc',ico:'🧪',txt:'Venció el plazo de la confirmación de caducidad hace <b>'+Math.abs(Math.round(p.diasCC))+' días</b>.'});
   if(!p.resp)
     out.push({t:'sinresp',ico:'👤',txt:'Sin responsable asignado.'});
   if(!p.rs)
@@ -2449,11 +2436,11 @@ function nrrAlertas(p){
   return out;
 }
 function nrrColAlerta(t){
-  var m={vencido:'#7F1D1D',rojo:'#DC2626',critico:'#BE185D',riesgo:'#DC2626',cc:'#7C3AED',sinresp:'#64748B',sinrs:'#64748B',revision:'#D97706'};
+  var m={vencido:'#7F1D1D',rojo:'#DC2626',cc:'#7C3AED',sinresp:'#64748B',sinrs:'#64748B',revision:'#D97706'};
   return m[t]||'#64748B';
 }
 function nrrBgAlerta(t){
-  var m={vencido:'#FEF2F2',rojo:'#FEF2F2',critico:'#FDF2F8',riesgo:'#FEF2F2',cc:'#F5F3FF',sinresp:'#F8FAFC',sinrs:'#F8FAFC',revision:'#FFF7ED'};
+  var m={vencido:'#FEF2F2',rojo:'#FEF2F2',cc:'#F5F3FF',sinresp:'#F8FAFC',sinrs:'#F8FAFC',revision:'#FFF7ED'};
   return m[t]||'#F8FAFC';
 }
 
@@ -2467,7 +2454,8 @@ function initFiltrosNRR(){
   var orden=['Vencido','Rojo','Amarillo','Verde'];
   var sem={};NRR.productos.forEach(function(p){if(p.semRenov)sem[p.semRenov]=1;});
   msBuild('nrr-fs','Semáforo',orden.filter(function(x){return sem[x];}).map(function(x){return{v:x,t:x};}),applyNRR);
-  msBuild('nrr-fk','Riesgo',[4,3,2,1,0].map(function(n){return{v:String(n),t:nrrEtiqNpr(n)+' ('+n+')'};}),applyNRR);
+  var com={};NRR.productos.forEach(function(p){com[p.comercial||'Sin dato']=1;});
+  msBuild('nrr-fk','Estatus comercial',Object.keys(com).sort().map(function(x){return{v:x,t:x};}),applyNRR);
 }
 
 function applyNRR(){
@@ -2476,7 +2464,7 @@ function applyNRR(){
     if(fr.length&&fr.indexOf(p.resp)<0)return false;
     if(fg.length&&fg.indexOf(p.grupo)<0)return false;
     if(fs.length&&fs.indexOf(p.semRenov)<0)return false;
-    if(fk.length&&fk.indexOf(String(p.npr))<0)return false;
+    if(fk.length&&fk.indexOf(p.comercial||'Sin dato')<0)return false;
     if(NRR_ALERTA&&!nrrAlertas(p).some(function(a){return a.t===NRR_ALERTA;}))return false;
     return true;
   });
@@ -2489,7 +2477,7 @@ function renderNRR(){
   renderNRRKpis();
   renderNRRSemaforo();
   renderNRRResp();
-  renderNRRRiesgo();
+  renderNRRComercial();
   renderNRRVenc();
   var pp=document.getElementById('nrr-pg-prod'); if(pp&&!pp.classList.contains('hidden')){renderNRRLista();renderNRRPanel();}
   var pd=document.getElementById('nrr-pg-det'); if(pd&&!pd.classList.contains('hidden'))renderNRRDet();
@@ -2502,9 +2490,7 @@ function renderNRRChips(){
   var chips=[
     {k:'vencido',l:'Renovación vencida',v:cuenta('vencido'),c:'#7F1D1D',bg:'#FEF2F2'},
     {k:'rojo',l:'En plazo crítico',v:cuenta('rojo'),c:'#DC2626',bg:'#FEF2F2'},
-    {k:'critico',l:'Productos críticos',v:cuenta('critico'),c:'#BE185D',bg:'#FDF2F8'},
-    {k:'riesgo',l:'Riesgo alto',v:cuenta('riesgo'),c:'#DC2626',bg:'#FEF2F2'},
-    {k:'cc',l:'Confirmación caducidad',v:cuenta('cc'),c:'#7C3AED',bg:'#F5F3FF'},
+    {k:'cc',l:'Confirmación caducidad vencida',v:cuenta('cc'),c:'#7C3AED',bg:'#F5F3FF'},
     {k:'revision',l:'Revisión vencida',v:cuenta('revision'),c:'#D97706',bg:'#FFF7ED'}
   ];
   setHTML('nrr-chips',chips.map(function(c){
@@ -2522,15 +2508,15 @@ function renderNRRKpis(){
   var t=NRRF.length;
   var venc=NRRF.filter(function(p){return p.semRenov==='Vencido';}).length;
   var rojo=NRRF.filter(function(p){return p.semRenov==='Rojo';}).length;
-  var crit=NRRF.filter(nrrEsCritico).length;
-  var alto=NRRF.filter(function(p){return p.npr===4;}).length;
+  var comerc=NRRF.filter(function(p){return p.comercial==='Comercializado';}).length;
+  var ccv=NRRF.filter(function(p){return p.diasCC!==null&&p.diasCC<0;}).length;
   var evs=NRRF.reduce(function(s,p){return s+nrrEventosDe(p.rs).length;},0);
   setHTML('nrr-kpis',[
     {l:'Productos',v:t,s:'en seguimiento',c:'#065A62'},
     {l:'Renovación vencida',v:venc,s:pct(venc,t)+'% del total',c:'#7F1D1D'},
     {l:'En plazo crítico',v:rojo,s:'≤150 días para renovar',c:'#DC2626'},
-    {l:'Productos críticos',v:crit,s:pct(crit,t)+'% marcados',c:'#BE185D'},
-    {l:'Riesgo alto (NPR 4)',v:alto,s:'requieren vigilancia',c:'#D97706'},
+    {l:'Comercializados',v:comerc,s:pct(comerc,t)+'% del total',c:'#059669'},
+    {l:'Confirmación caducidad vencida',v:ccv,s:pct(ccv,t)+'% del total',c:'#7C3AED'},
     {l:'Eventos abiertos',v:evs,s:'en los productos filtrados',c:'#0A9AA6'}
   ].map(kpiMap()).join(''));
 }
@@ -2604,17 +2590,17 @@ function renderNRRResp(){
               y:{stacked:true,grid:{display:false},ticks:{font:{size:9,weight:'bold'},color:'#374151'}}}}});
 }
 
-function renderNRRRiesgo(){
+function renderNRRComercial(){
   var m={};
-  NRRF.forEach(function(p){var n=(p.npr===null||p.npr===undefined)?'sd':p.npr;m[n]=(m[n]||0)+1;});
-  var ks=[4,3,2,1,0].filter(function(n){return m[n];});
-  dc('nrr-riesgo');
-  var ctx=document.getElementById('nrr-riesgo').getContext('2d');
-  CH['nrr-riesgo']=new Chart(ctx,{type:'bar',
-    data:{labels:ks.map(function(n){return nrrEtiqNpr(n);}),
-      datasets:[{label:'Productos',data:ks.map(function(n){return m[n];}),backgroundColor:ks.map(nrrColNpr),borderRadius:5}]},
+  NRRF.forEach(function(p){var c=p.comercial||'Sin dato';m[c]=(m[c]||0)+1;});
+  var ks=Object.keys(m).sort(function(a,b){return m[b]-m[a];});
+  dc('nrr-comercial');
+  var ctx=document.getElementById('nrr-comercial').getContext('2d');
+  CH['nrr-comercial']=new Chart(ctx,{type:'bar',
+    data:{labels:ks,
+      datasets:[{label:'Productos',data:ks.map(function(k){return m[k];}),backgroundColor:ks.map(nrrColCom),borderRadius:5}]},
     options:{responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:false},tooltip:{callbacks:{title:function(i){return nrrEtiqNpr(ks[i[0].dataIndex])+' (NPR '+ks[i[0].dataIndex]+')';}}}},
+      plugins:{legend:{display:false}},
       scales:{x:{grid:{display:false},ticks:{font:{size:10,weight:'bold'},color:'#374151'}},
               y:{grid:{color:'#F1F5F9'},ticks:{font:{size:10},color:'#94A3B8',precision:0}}}}});
 }
@@ -2762,9 +2748,7 @@ function renderNRRPanel(){
         (p.generico?' · '+p.generico:'')+(p.ff?' · '+p.ff:'')+'</div>'+
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:9px">'+
         (p.grupo?'<span class="badge" style="background:#E0F2F3;color:#065A62">'+p.grupo+'</span>':'')+
-        (p.tramite?'<span class="badge" style="background:#EDE9FE;color:#5B21B6">'+p.tramite+'</span>':'')+
         (p.comercial?'<span class="badge" style="background:#F1F5F9;color:#475569">'+p.comercial+'</span>':'')+
-        (nrrEsCritico(p)?'<span class="badge" style="background:#FDF2F8;color:#BE185D">Crítico</span>':'')+
       '</div></div>'+
       '<div style="text-align:right"><div style="font-size:10px;font-weight:800;color:#94A3B8;text-transform:uppercase">Responsable</div>'+
       '<div style="font-size:13px;font-weight:700;color:#334155;margin-top:2px">'+(p.resp||'Sin asignar')+'</div></div>'+
@@ -2784,12 +2768,12 @@ function renderNRRPanel(){
     '<div class="kpi" style="border-top-color:'+nrrColSem(p.semRenov)+'"><div class="kl">Semáforo renovación</div>'+
       '<div class="kv" style="color:'+nrrColSem(p.semRenov)+';font-size:17px">'+(p.semRenov||'Sin dato')+'</div>'+
       '<div class="ks">'+(p.fecha150?'límite '+p.fecha150:'--')+'</div></div>'+
-    '<div class="kpi" style="border-top-color:'+nrrColNpr(p.npr)+'"><div class="kl">Nivel de riesgo</div>'+
-      '<div class="kv" style="color:'+nrrColNpr(p.npr)+';font-size:17px">'+nrrEtiqNpr(p.npr)+'</div>'+
-      '<div class="ks">NPR '+(p.npr===null?'--':p.npr)+'</div></div>'+
-    '<div class="kpi" style="border-top-color:'+nrrColSem(p.semCC)+'"><div class="kl">Confirmación caducidad</div>'+
-      '<div class="kv" style="color:'+nrrColSem(p.semCC)+';font-size:17px">'+(p.semCC||'No aplica')+'</div>'+
-      '<div class="ks">'+(p.diasCC!==null?Math.round(p.diasCC)+' días':'--')+'</div></div>'+
+    '<div class="kpi" style="border-top-color:'+nrrColCom(p.comercial||'Sin dato')+'"><div class="kl">Estatus comercial</div>'+
+      '<div class="kv" style="color:'+nrrColCom(p.comercial||'Sin dato')+';font-size:17px">'+(p.comercial||'Sin dato')+'</div>'+
+      '<div class="ks">'+(p.grupo||'--')+'</div></div>'+
+    '<div class="kpi" style="border-top-color:'+((p.diasCC!==null&&p.diasCC<0)?'#7F1D1D':'#7C3AED')+'"><div class="kl">Confirmación caducidad</div>'+
+      '<div class="kv" style="color:'+((p.diasCC!==null&&p.diasCC<0)?'#7F1D1D':'#7C3AED')+';font-size:17px">'+(p.diasCC!==null?Math.round(p.diasCC)+' días':'--')+'</div>'+
+      '<div class="ks">'+(p.fechaCC?(p.diasCC<0?'venció ':'límite ')+p.fechaCC:'--')+'</div></div>'+
   '</div></div>';
 
   if(fic){
@@ -2861,8 +2845,7 @@ function renderNRRDet(){
       '<td style="font-size:10px">'+(p.vigencia||'--')+'</td>'+
       '<td style="text-align:center;font-weight:700;color:'+nrrColSem(p.semRenov)+'">'+(p.diasRenov===null?'--':Math.round(p.diasRenov))+'</td>'+
       '<td><span class="badge" style="background:'+nrrColSem(p.semRenov)+'22;color:'+nrrColSem(p.semRenov)+'">'+(p.semRenov||'Sin dato')+'</span></td>'+
-      '<td style="font-size:10px;color:'+nrrColNpr(p.npr)+';font-weight:700">'+nrrEtiqNpr(p.npr)+'</td>'+
-      '<td style="text-align:center">'+(nrrEsCritico(p)?'<span style="color:#BE185D;font-weight:800">Sí</span>':'<span style="color:#94A3B8">No</span>')+'</td>'+
+      '<td style="font-size:10px;color:'+nrrColCom(p.comercial||'Sin dato')+';font-weight:700">'+(p.comercial||'Sin dato')+'</td>'+
       '<td style="text-align:center;font-weight:700;color:#0A9AA6">'+(n||'--')+'</td></tr>';
   }).join(''));
 }
@@ -5906,14 +5889,8 @@ function transformNRRProductos(rows){
       fecha150:_nrrFecha(r['fecha_renovacion_150']),
       diasRenov:_nrrNum(r['dias_a_renovacion']),
       semRenov:_nrrTxt(r['semaforo_renovacion']),
-      riesgo:_nrrTxt(r['riesgo_vigente']),
-      npr:_nrrNum(r['npr']),
-      requiereCC:_nrrTxt(r['requiere_confirmacion_caducidad']),
       fechaCC:_nrrFecha(r['fecha_cc_300']),
       diasCC:_nrrNum(r['dias_a_cc']),
-      semCC:_nrrTxt(r['semaforo_cc']),
-      critico:_nrrTxt(r['producto_critico']),
-      tramite:_nrrTxt(r['tramite_vigente']),
       comercial:_nrrTxt(r['estatus_comercial'])
     };
   }).filter(function(p){return p.producto&&p.producto!=='Sin nombre';});
