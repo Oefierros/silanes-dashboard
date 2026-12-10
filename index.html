@@ -6811,7 +6811,22 @@ function portSituacionHTML(p,semCol,et){
   var valMax=p.maxDesv>0?('+'+p.maxDesv+' d'):(p.maxDesv<0?(donde.length?('faltan '+Math.abs(p.maxDesv)+' d'):'—'):'0 d');
   var extraMax=(donde.length&&p.maxDesv!==0)?((p.maxDesv>0?'Atraso en ':'Etapa: ')+portEsc(donde.join(' y '))):(p.maxDesv===0?'Sin atraso':'');
   var subMax=(acum>0?'Acumulado: '+acum+' d en '+atr.length+' etapa'+(atr.length===1?'':'s')+'. ':'Ninguna etapa atrasada. ')+'Semáforo por etapa: hasta 30 d verde, 31–90 d ámbar, más de 90 d rojo.';
-  var mayor=kpi(cMax,tituloMax,valMax,subMax,extraMax,p.maxDesv>0?null:22);
+  /* Si el margen (Δ<0) viene de etapas que YA ocurrieron (p.ej. Ingreso registro con fecha real), no es un "próximo hito":
+     el hito pendiente es el de la etapa actual (en Solicitud de registro = Autorización registro) y se muestra con su propio Δ */
+  var valSize=p.maxDesv>0?null:22;
+  if(p.maxDesv<0&&donde.length){
+    var hechas=et.filter(function(e){return donde.indexOf(e.nombre)>=0;}).every(function(e){return e.tr!==null&&!e.pend;});
+    var hp=et.filter(function(e){return e.visible&&e.nombre===hitoNom&&e.nombre!==ea&&e.delta!=null;})[0];
+    if(hechas&&hp){
+      cMax=portColorDias(hp.delta);
+      tituloMax='Hito pendiente';
+      valMax=hp.delta>0?('+'+hp.delta+' d'):(hp.delta<0?('faltan '+Math.abs(hp.delta)+' d'):'0 d');
+      extraMax=(hp.delta>0?'Atraso en ':'Etapa: ')+portEsc(hp.nombre);
+      subMax='La etapa «'+portEsc(ea)+'» ya se realizó; falta el hito pendiente. Semáforo por etapa: hasta 30 d verde, 31–90 d ámbar, más de 90 d rojo.';
+      valSize=hp.delta>0?null:22;
+    }
+  }
+  var mayor=kpi(cMax,tituloMax,valMax,subMax,extraMax,valSize);
 
   /* Fecha de obtención de registro planeada vs original */
   var blE10=p.baselineEtapas&&p.baselineEtapas[9];
