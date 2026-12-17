@@ -902,10 +902,6 @@ function alternarEstilo(){
         </div>
       </div>
       <div class="card">
-        <div class="ct">Cada pago en el tiempo (dispersión)<span class="help-ico">i</span><span class="help-tip">Cada punto es un pago: eje horizontal = fecha de referencia, eje vertical = monto MXN. Pasa el cursor para ver país y detalle.</span></div>
-        <div style="height:clamp(220px,32vh,340px)"><canvas id="rpg-scatter">Scatter</canvas></div>
-      </div>
-      <div class="card">
         <div class="ct">Mapa de calor país × mes<span class="help-ico">i</span><span class="help-tip">Monto (MXN) por país y mes de referencia; más oscuro = más monto. "Sin fecha" agrupa los pagos que aún no tienen fecha de pago ni de factura.</span></div>
         <div class="tw" id="rpg-heat"></div>
       </div>
@@ -913,15 +909,9 @@ function alternarEstilo(){
 
     <!-- PAGOS ARI: CONTROL DOCUMENTAL -->
     <div id="rpg-pg-ctrl" class="pg hidden">
-      <div class="g2">
-        <div class="card">
-          <div class="ct">Avance de documentación<span class="help-ico">i</span><span class="help-tip">Servicios administrativos: factura, fecha de factura y OP/SOLPED. Derechos varios: fecha de pago, llave de pago y OP/SOLPED. Los marcadores XXX y N/A cuentan como pendientes.</span></div>
-          <div id="rpg-compl"></div>
-        </div>
-        <div class="card">
-          <div class="ct">Pareto de monto por país<span class="help-ico">i</span><span class="help-tip">Barras = monto por país (mayor a menor); línea = porcentaje acumulado. Muestra qué países concentran el gasto.</span></div>
-          <div style="height:clamp(220px,30vh,320px)"><canvas id="rpg-pareto">Pareto</canvas></div>
-        </div>
+      <div class="card">
+        <div class="ct">Avance de documentación<span class="help-ico">i</span><span class="help-tip">Servicios administrativos: factura, fecha de factura y OP/SOLPED. Derechos varios: fecha de pago, llave de pago y OP/SOLPED. Los marcadores XXX y N/A cuentan como pendientes.</span></div>
+        <div id="rpg-compl"></div>
       </div>
       <div class="g2">
         <div class="card">
@@ -7400,8 +7390,8 @@ function renderPAGARI(){
   if(vis('rpg-pg-ov')){renderPAGARIKPIs();renderPAGARIDonut();renderPAGARIPais();renderPAGARIMes();renderPAGARITipo();}
   if(vis('rpg-pg-pais')){renderPAGARIPaisPres();renderPAGARIResp();}
   if(vis('rpg-pg-comp')){renderPAGARIBloques();renderPAGARIStack('rpg-pais-cta','pais','cuenta');renderPAGARIStack('rpg-resp-cta','resp','cuenta');renderPAGARIDonutCC();renderPAGARIDonutMon();}
-  if(vis('rpg-pg-tend')){renderPAGARIAcum();renderPAGARIMesCta();renderPAGARIScatter();renderPAGARIHeat();}
-  if(vis('rpg-pg-ctrl')){renderPAGARICompl();renderPAGARIPareto();renderPAGARITop();renderPAGARIPend();}
+  if(vis('rpg-pg-tend')){renderPAGARIAcum();renderPAGARIMesCta();renderPAGARIHeat();}
+  if(vis('rpg-pg-ctrl')){renderPAGARICompl();renderPAGARITop();renderPAGARIPend();}
   if(vis('rpg-pg-det')){renderPAGARIDet();}
 }
 
@@ -7606,21 +7596,6 @@ function renderPAGARIMesCta(){
               y:{stacked:true,grid:{color:'#F1F5F9'},ticks:{font:{size:9},color:'#94A3B8',callback:function(v){return fmt(v);}}}}}});
 }
 
-function renderPAGARIScatter(){
-  var ctas=_pgGroup(PAGARIF,'cuenta').map(function(x){return x.k;});
-  dc('rpg-scatter');
-  CH['rpg-scatter']=new Chart(document.getElementById('rpg-scatter').getContext('2d'),{type:'scatter',
-    data:{datasets:ctas.map(function(c,i){
-      return{label:c,backgroundColor:PAGARI_PAL[(i+1)%PAGARI_PAL.length],pointRadius:6,pointHoverRadius:8,
-        data:PAGARIF.filter(function(d){return d.cuenta===c&&d.fRef;}).map(function(d){
-          return{x:Date.parse(d.fRef),y:Math.round(d.total),pais:d.pais,det:d.detalle};})};})},
-    options:{responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{labels:{font:{size:10,weight:'bold'},boxWidth:10,boxHeight:10}},
-               tooltip:{callbacks:{label:function(c){var p=c.raw;return ' '+p.pais+' · '+(p.det||'')+' — '+_pgMoney(p.y);}}}},
-      scales:{x:{grid:{color:'#F1F5F9'},ticks:{font:{size:9},color:'#94A3B8',maxTicksLimit:8,callback:function(v){var dt=new Date(v);return MESES[dt.getUTCMonth()]+' '+String(dt.getUTCFullYear()).slice(2);}}},
-              y:{grid:{color:'#F1F5F9'},ticks:{font:{size:9},color:'#94A3B8',callback:function(v){return fmt(v);}}}}}});
-}
-
 function renderPAGARIHeat(){
   var ks=_pgMesesOrden(), paises=_pgGroup(PAGARIF,'pais').map(function(x){return x.k;});
   var hasSin=PAGARIF.some(function(d){return !_pgMesKey(d);});
@@ -7655,21 +7630,6 @@ function renderPAGARICompl(){
     bloque('Servicios administrativos',PAGARIF.filter(function(d){return !d.esDerechos;}),'#D97706')+
     bloque('Derechos varios (trámites gubernamentales)',PAGARIF.filter(function(d){return d.esDerechos;}),'#7C3AED')||
     '<div style="color:#94A3B8;font-size:11px">Sin datos</div>';
-}
-
-function renderPAGARIPareto(){
-  var g=_pgGroup(PAGARIF,'pais'), tot=sum(PAGARIF,'total')||1, acc=0;
-  var cum=g.map(function(x){acc+=x.v;return Math.round(acc*100/tot);});
-  dc('rpg-pareto');
-  CH['rpg-pareto']=new Chart(document.getElementById('rpg-pareto').getContext('2d'),{
-    data:{labels:g.map(function(x){return x.k;}),datasets:[
-      {type:'bar',label:'Monto MXN',data:g.map(function(x){return Math.round(x.v);}),backgroundColor:'#0A9AA6',borderRadius:6,yAxisID:'y'},
-      {type:'line',label:'% acumulado',data:cum,borderColor:'#DC2626',backgroundColor:'#DC2626',tension:.2,pointRadius:3,yAxisID:'y2'}]},
-    options:{responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{labels:{font:{size:10,weight:'bold'},boxWidth:10,boxHeight:10}}},
-      scales:{x:{grid:{display:false},ticks:{font:{size:9,weight:'bold'},color:'#374151'}},
-              y:{grid:{color:'#F1F5F9'},ticks:{font:{size:9},color:'#94A3B8',callback:function(v){return fmt(v);}}},
-              y2:{position:'right',min:0,max:100,grid:{display:false},ticks:{font:{size:9},color:'#DC2626',callback:function(v){return v+'%';}}}}}});
 }
 
 function renderPAGARITop(){
