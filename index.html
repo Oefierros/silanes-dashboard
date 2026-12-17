@@ -1916,6 +1916,16 @@ function msUpdateLabel(id){
 /* Devuelve los valores seleccionados de un multiselect (array). Vacío = todos. */
 function msGet(id){ return MS_STATE[id]||[]; }
 
+/* Año en curso por defecto: la PRIMERA vez que se construye un filtro de año se preselecciona el año actual
+   (si existe entre las opciones). Después respeta lo que el usuario elija, incluso "Todos"/"Ninguno". */
+var _msDefaultDone={};
+function msDefaultAnio(id,opciones){
+  if(_msDefaultDone[id])return;
+  _msDefaultDone[id]=true;
+  var y=String(new Date().getFullYear());
+  if((opciones||[]).some(function(o){return String(o.v)===y;}))MS_STATE[id]=[y];
+}
+
 /* Cerrar paneles al hacer clic fuera */
 document.addEventListener('click',function(e){
   if(e.target.closest && e.target.closest('.ms'))return;
@@ -1982,7 +1992,9 @@ function initFiltrosBIO(){
   var labs={};BIO.records.forEach(function(d){if(d.analisisPor)labs[d.analisisPor]=1;});
   msBuild('bio-fl','Ingreso Por',Object.keys(labs).sort().map(function(l){return{v:l,t:l};}),applyBIO);
   var anios={};BIO.records.forEach(function(d){if(d.anioIngreso)anios[d.anioIngreso]=1;});
-  msBuild('bio-fy','Año ingreso',Object.keys(anios).sort().map(function(y){return{v:String(y),t:String(y)};}),applyBIO);
+  var optBioY=Object.keys(anios).sort().map(function(y){return{v:String(y),t:String(y)};});
+  msDefaultAnio('bio-fy',optBioY);
+  msBuild('bio-fy','Año ingreso',optBioY,applyBIO);
 }
 
 function applyBIO(){
@@ -3262,7 +3274,9 @@ function initFiltrosARN(){
   if(!D||!D.records)return;
   /* Años de la fecha planeada ORIGINAL: así, al filtrar un año se ve hacia qué años se movieron sus trámites reprogramados */
   var years={};D.records.forEach(function(d){var f=d.fpo||d.fp;if(f)years[f.slice(0,4)]=1;});
-  msBuild('a-fy','Años',Object.keys(years).sort().map(function(y){return{v:y,t:y};}),applyARN);
+  var optArnY=Object.keys(years).sort().map(function(y){return{v:y,t:y};});
+  msDefaultAnio('a-fy',optArnY);
+  msBuild('a-fy','Años',optArnY,applyARN);
   /* Tipos */
   var tipos={};D.records.forEach(function(d){if(d.t)tipos[d.t]=1;});
   msBuild('a-ft','Tipos',Object.keys(tipos).sort().map(function(t){return{v:t,t:t};}),applyARN);
@@ -3703,7 +3717,9 @@ function initFiltrosPAG(){
   if(!P||!P.records)return;
   var MESES={'1':'Enero','2':'Febrero','3':'Marzo','4':'Abril','5':'Mayo','6':'Junio','7':'Julio','8':'Agosto','9':'Septiembre','10':'Octubre','11':'Noviembre','12':'Diciembre'};
   var years={};P.records.forEach(function(d){if(d.anioSol)years[d.anioSol]=1;});
-  msBuild('p-fy','Años',Object.keys(years).sort().map(function(y){return{v:String(y),t:String(y)};}),applyPAG);
+  var optPagY=Object.keys(years).sort().map(function(y){return{v:String(y),t:String(y)};});
+  msDefaultAnio('p-fy',optPagY);
+  msBuild('p-fy','Años',optPagY,applyPAG);
   var meses={};P.records.forEach(function(d){if(d.mesSol)meses[d.mesSol]=1;});
   var mkeys=Object.keys(meses).map(Number).sort(function(a,b){return a-b;});
   msBuild('p-fm','Meses',mkeys.map(function(m){return{v:String(m),t:MESES[String(m)]||String(m)};}),applyPAG);
@@ -3722,7 +3738,9 @@ function initFiltrosARI(){
   var dic={};ARI.records.forEach(function(d){if(d.dic)dic[d.dic]=1;});
   msBuild('ri-fd','Dictámenes',Object.keys(dic).sort().map(function(d){return{v:d,t:d};}),applyARI);
   var anios={};ARI.records.forEach(function(d){if(d.ap)anios[d.ap]=1;});
-  msBuild('ri-fa','Años',Object.keys(anios).sort().map(function(y){return{v:String(y),t:String(y)};}),applyARI);
+  var optAriY=Object.keys(anios).sort().map(function(y){return{v:String(y),t:String(y)};});
+  msDefaultAnio('ri-fa',optAriY);
+  msBuild('ri-fa','Años',optAriY,applyARI);
 }
 
 function applyPAG(){
@@ -5647,7 +5665,9 @@ function poblarAniosRN(){
   var years={};
   RN.records.forEach(function(d){var y=base==='srn'?d.anioSRN:d.anioAprob;if(y)years[y]=1;});
   var yrs=Object.keys(years).sort();
-  msBuild('rn-fy','Años',yrs.map(function(y){return{v:y,t:y};}),applyRN);
+  var optRnY=yrs.map(function(y){return{v:y,t:y};});
+  msDefaultAnio('rn-fy',optRnY);
+  msBuild('rn-fy','Años',optRnY,applyRN);
 }
 
 /* Inicializa todos los multiselects del universo RN con las opciones reales de los datos */
@@ -7733,6 +7753,13 @@ function renderPAGARIDet(){
   }).join('');
 }
 
+/* Ejecuta f() con las funciones render* indicadas anuladas (solo para recalcular datos filtrados sin dibujar) */
+function _sinRender(nombres,f){
+  var bk=nombres.map(function(n){return window[n];});
+  nombres.forEach(function(n){window[n]=function(){};});
+  try{f();}finally{nombres.forEach(function(n,i){window[n]=bk[i];});}
+}
+
 function cargarDatosEnVivo(){
   mostrarCargando(true);
   var sello=document.getElementById('sello-actualizacion');
@@ -7781,6 +7808,16 @@ function cargarDatosEnVivo(){
     if(typeof initFiltrosBIO==='function') initFiltrosBIO();
     if(typeof NRRF!=='undefined') NRRF=NRR.productos.slice();
     if(typeof initFiltrosNRR==='function') initFiltrosNRR();
+
+    /* Filtros por defecto (año en curso): se calculan los registros filtrados de TODOS los universos sin dibujarlos;
+       cada universo se dibuja al abrirlo. */
+    _sinRender(['renderARN','renderPAG','renderARI','renderRN','renderBIO'],function(){
+      if(typeof applyARN==='function')applyARN();
+      if(typeof applyPAG==='function')applyPAG();
+      if(typeof applyARI==='function')applyARI();
+      if(typeof applyRN==='function')applyRN();
+      if(typeof applyBIO==='function')applyBIO();
+    });
 
     // Re-renderizar el universo visible
     _rendered={arn:false,pag:false,ari:false,rn:false};
