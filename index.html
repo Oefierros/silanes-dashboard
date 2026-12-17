@@ -282,7 +282,7 @@ function alternarEstilo(){
   <div class="main-tabs">
     <button class="main-tab on" onclick="showUniverse('arn',this)">📋 Plan de Trabajo ARN</button>
     <button class="main-tab" onclick="showUniverse('pag',this)">💳 Registro de Pagos</button>
-    <button class="main-tab" onclick="showUniverse('ari',this)">🌎 Plan de Trabajo ARI</button>
+    <button class="main-tab" onclick="showUniverse('ari',this)">🌎 ARI</button>
     <button class="main-tab" onclick="showUniverse('cmn',this)">🧪 Productos Nuevos</button>
     <button class="main-tab" onclick="showUniverse('bio',this)">🧬 Biológicos</button>
     <button class="main-tab" onclick="showUniverse('nrr',this)">📑 Seguimiento CMC</button>
@@ -647,6 +647,16 @@ function alternarEstilo(){
 <!-- ══ SCRIPTS ══ -->
 
 <div id="uni-ari" class="universe">
+  <!-- Selector de sub-universo ARI -->
+  <div class="ari-sub-bar" style="display:flex;gap:8px;padding:10px 16px 0">
+    <button class="ari-sub-btn on" id="ari-sub-btn-plan" onclick="showAriSub('plan',this)">🌎 Plan de Trabajo ARI</button>
+    <button class="ari-sub-btn" id="ari-sub-btn-pagos" onclick="showAriSub('pagos',this)">💳 Pagos ARI</button>
+  </div>
+  <style>
+    .ari-sub-btn{background:#F1F5F9;border:1px solid #E2E8F0;border-radius:8px;padding:7px 16px;font-size:12px;font-weight:800;color:#475569;cursor:pointer}
+    .ari-sub-btn.on{background:#065A62;border-color:#065A62;color:#fff}
+  </style>
+  <div id="ari-sub-plan">
   <div class="sub-hdr">
     <span style="font-size:10px;color:#94A3B8;font-weight:700">FILTROS:</span>
     <div id="ri-fp"></div>
@@ -784,6 +794,79 @@ function alternarEstilo(){
       </tr></thead><tbody id="ri-det-body"></tbody></table></div>
     </div>
   </div>
+  </div><!-- /ari-sub-plan -->
+
+  <!-- ══ SUB-UNIVERSO: PAGOS ARI ══ -->
+  <div id="ari-sub-pagos" style="display:none">
+    <div class="sub-hdr">
+      <span style="font-size:10px;color:#94A3B8;font-weight:700">FILTROS:</span>
+      <div id="rpg-fp"></div>
+      <div id="rpg-fr"></div>
+      <div id="rpg-fc"></div>
+      <div id="rpg-fb"></div>
+      <span class="info" id="rpg-info">Cargando…</span>
+    </div>
+    <div class="sec-tabs">
+      <button class="sec-tab on" onclick="showPAGARITab('ov',this)">📊 Resumen</button>
+      <button class="sec-tab" onclick="showPAGARITab('pais',this)">🌍 Por País</button>
+      <button class="sec-tab" onclick="showPAGARITab('det',this)">📋 Detalle</button>
+    </div>
+
+    <!-- PAGOS ARI: RESUMEN -->
+    <div id="rpg-pg-ov" class="pg">
+      <div class="g4" id="rpg-kpis"></div>
+      <div class="g2">
+        <div class="card" style="display:flex;flex-direction:column">
+          <div class="ct">Monto por cuenta contable<span class="help-ico">i</span><span class="help-tip">Reparte el monto total (MXN) entre las cuentas contables: Derechos varios (trámites gubernamentales) y Servicios administrativos.</span></div>
+          <div class="donut-wrap">
+            <div class="donut-canvas-box"><canvas id="rpg-donut">Cuenta</canvas></div>
+            <div id="rpg-donut-leg" class="donut-leg"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="ct">Monto por país<span class="help-ico">i</span><span class="help-tip">Monto total en MXN por país / cliente, de mayor a menor.</span></div>
+          <div style="height:clamp(200px,28vh,300px)"><canvas id="rpg-pais">Pais</canvas></div>
+        </div>
+      </div>
+      <div class="g2">
+        <div class="card">
+          <div class="ct">Monto por mes<span class="help-ico">i</span><span class="help-tip">Agrupa por mes de referencia: fecha de pago (trámites gubernamentales) y, si no hay, fecha de emisión de factura. Los registros sin fecha no aparecen aquí.</span></div>
+          <div style="height:clamp(200px,28vh,300px)"><canvas id="rpg-mes">Mes</canvas></div>
+        </div>
+        <div class="card">
+          <div class="ct">Por tipo de trámite gubernamental<span class="help-ico">i</span><span class="help-tip">Monto por tipo de trámite (CLV, Apostilla, etc.). Los registros con tipo N/A (servicios) se agrupan como "Servicios / sin trámite".</span></div>
+          <div id="rpg-tipo-bars"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAGOS ARI: POR PAÍS -->
+    <div id="rpg-pg-pais" class="pg hidden">
+      <div class="card">
+        <div class="ct">Presupuestado vs no presupuestado por país<span class="help-ico">i</span><span class="help-tip">Apila el monto (MXN) de cada país según la columna Presupuestado (SI / NO / sin dato).</span></div>
+        <div style="height:clamp(240px,34vh,360px)"><canvas id="rpg-pais-pres">Presup</canvas></div>
+      </div>
+      <div class="card">
+        <div class="ct">Monto por responsable<span class="help-ico">i</span><span class="help-tip">Monto total (MXN) por responsable del pago.</span></div>
+        <div id="rpg-resp-bars"></div>
+      </div>
+    </div>
+
+    <!-- PAGOS ARI: DETALLE -->
+    <div id="rpg-pg-det" class="pg hidden">
+      <div class="card">
+        <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+          <input class="sf" id="rpg-srch" placeholder="Buscar país, responsable, detalle, factura..." oninput="renderPAGARIDet()">
+          <span id="rpg-det-cnt" style="font-size:11px;font-weight:700;color:#0A9AA6"></span>
+        </div>
+        <div class="tw"><table><thead><tr>
+          <th>País</th><th>Responsable</th><th>Cuenta contable</th><th>Tipo trámite</th><th>Detalle</th>
+          <th>Presup.</th><th>Factura</th><th>F. Factura</th><th>Monto MXN</th><th>Monto USD</th><th>Monto total (MXN)</th>
+          <th>OP / SOLPED</th><th>F. Pago</th><th>Llave</th><th>Comentarios</th>
+        </tr></thead><tbody id="rpg-det-body"></tbody></table></div>
+      </div>
+    </div>
+  </div><!-- /ari-sub-pagos -->
 </div>
 
 <!-- ══════════════════════════════════════
@@ -3878,7 +3961,7 @@ function dclr(c){return (DCFG[c]||DCFG['Otro']).bar;}
 function dbadge(c){var cf=DCFG[c]||DCFG['Otro'];return '<span class="badge" style="background:'+cf.bg+';color:'+cf.c+'">'+c+'</span>';}
 
 function showARITab(id,btn){
-  subTab('ri-pg-',['ov','pais','tiempos','alertas','paisc','det'],'#uni-ari',id,btn);
+  subTab('ri-pg-',['ov','pais','tiempos','alertas','paisc','det'],'#ari-sub-plan',id,btn);
   lazyFlush('ari-'+id);
 }
 
@@ -7119,6 +7202,245 @@ function actualizarContadoresEncabezado(){
   pon('nrr-info',n(NRRF)+' producto'+(n(NRRF)===1?'':'s'));
 }
 
+/* ════════════════════════════════════════
+   ARI › PAGOS ARI  (hoja Smartsheet "Registro de pagos ARI", Worker ?sheet=pagos_ari)
+   ════════════════════════════════════════ */
+var PAGARI = {records:[]};
+var PAGARIF = [];
+/* Tipo de cambio de respaldo cuando una fila trae Monto USD pero no Monto Total.
+   Deducido del extracto (500 USD → 9,250 MXN = 18.5); confirmar con Finanzas. */
+var PAGARI_TC = 18.5;
+var PAGARI_CTA_DERECHOS = 'DERECHOS VARIOS';
+
+/* Quita los marcadores de relleno de la hoja (N/A, XXX) */
+function _pgPh(v){
+  var s=_clean(v);
+  if(!s) return null;
+  var u=s.toUpperCase();
+  return (u==='N/A'||u==='NA'||u==='XXX')?null:s;
+}
+function _pgEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function _pgMoney(n){return n?'$'+Math.round(n).toLocaleString('es-MX'):'';}
+
+function transformPagosARI(rows){
+  var records=[];
+  rows.forEach(function(r){
+    var pais=_clean(r['Pais / Cliente']);
+    var detalle=_clean(r['Detalle']);
+    var mxn=_money(r['Monto MXN']);
+    var usd=_money(r['Monto USD']);
+    var tot=_money(r['Monto Total']);
+    /* fila vacía = sin país, sin detalle y sin ningún monto (la hoja trae renglones de notas al final) */
+    if(!pais && !detalle && !(mxn>0) && !(usd>0) && !(tot>0)) return;
+    if(!pais) return;
+
+    /* Monto total en MXN: el Monto Total si existe; si no, el MXN tal cual; si no, USD × TC de respaldo */
+    var total=0, estim=false;
+    if(tot>0) total=tot;
+    else if(mxn>0) total=mxn;
+    else if(usd>0){ total=usd*PAGARI_TC; estim=true; }
+
+    var cuenta=(_clean(r['Cuenta Contable'])||'Sin cuenta').toUpperCase();
+    var tipoRaw=_pgPh(r['Tipo de trámite gubernamental']);
+    var fPago=_date(r['Fecha Pago (Trámites gubernamentales)']);
+    var fFact=_date(r['Fecha de emisión de factura']);
+    var fRef=fPago||fFact;
+
+    records.push({
+      orden:_int(r['Orden de P']),
+      resp:_clean(r['Responsable'])||'Sin responsable',
+      pais:pais,
+      factura:_pgPh(r['Factura']),
+      fFactura:fFact,
+      cc:_clean(r['Centro de Costos']),
+      cuenta:cuenta,
+      esDerechos:cuenta===PAGARI_CTA_DERECHOS,
+      tipo:tipoRaw||'Servicios / sin trámite',
+      detalle:detalle,
+      dir:_clean(r['Dirección']),
+      presup:esPresupuestado(r['Presupuestado']),
+      mxn:mxn>0?mxn:0,
+      usd:usd>0?usd:0,
+      total:total,
+      totalEstimado:estim,
+      op:_pgPh(r['Numero de OP / SOLPED']),
+      fPago:fPago,
+      llave:_pgPh(r['Llave Pago (Trámites gubernamentales)']),
+      coment:_clean(r['Comentarios']),
+      modBy:_clean(r['Modified By']),
+      fRef:fRef,
+      anio:fRef?parseInt(fRef.slice(0,4),10):null,
+      mes:fRef?parseInt(fRef.slice(5,7),10):null
+    });
+  });
+  return {records:records};
+}
+
+function showAriSub(which,btn){
+  H('ari-sub-plan').style.display=(which==='plan')?'':'none';
+  H('ari-sub-pagos').style.display=(which==='pagos')?'':'none';
+  document.querySelectorAll('.ari-sub-btn').forEach(function(b){b.classList.remove('on');});
+  if(btn)btn.classList.add('on');
+  if(which==='pagos') renderPAGARI();
+}
+
+function showPAGARITab(id,btn){
+  subTab('rpg-pg-',['ov','pais','det'],'#ari-sub-pagos',id,btn);
+  renderPAGARI();
+}
+
+function initFiltrosPAGARI(){
+  if(!PAGARI||!PAGARI.records)return;
+  var u=function(k){var o={};PAGARI.records.forEach(function(d){if(d[k])o[d[k]]=1;});return Object.keys(o).sort().map(function(v){return{v:v,t:v};});};
+  msBuild('rpg-fp','Países',u('pais'),applyPAGARI);
+  msBuild('rpg-fr','Responsables',u('resp'),applyPAGARI);
+  msBuild('rpg-fc','Cuentas',u('cuenta'),applyPAGARI);
+  msBuild('rpg-fb','Presupuestado',[{v:'SI',t:'Sí'},{v:'NO',t:'No'},{v:'ND',t:'Sin dato'}],applyPAGARI);
+}
+
+function applyPAGARI(){
+  var fp=msGet('rpg-fp'),fr=msGet('rpg-fr'),fc=msGet('rpg-fc'),fb=msGet('rpg-fb');
+  PAGARIF=PAGARI.records.filter(function(d){
+    if(fp.length&&fp.indexOf(d.pais)<0)return false;
+    if(fr.length&&fr.indexOf(d.resp)<0)return false;
+    if(fc.length&&fc.indexOf(d.cuenta)<0)return false;
+    if(fb.length){var k=d.presup===true?'SI':(d.presup===false?'NO':'ND');if(fb.indexOf(k)<0)return false;}
+    return true;
+  });
+  renderPAGARI();
+}
+
+function renderPAGARI(){
+  setTC('rpg-info',PAGARIF.length+' pagos | Total: '+_pgMoney(sum(PAGARIF,'total'))+' MXN');
+  /* solo se dibuja la pestaña visible (los canvas ocultos miden 0 px) */
+  var vis=function(id){var e=document.getElementById(id);return e&&e.offsetParent!==null;};
+  if(vis('rpg-pg-ov')){renderPAGARIKPIs();renderPAGARIDonut();renderPAGARIPais();renderPAGARIMes();renderPAGARITipo();}
+  if(vis('rpg-pg-pais')){renderPAGARIPaisPres();renderPAGARIResp();}
+  if(vis('rpg-pg-det')){renderPAGARIDet();}
+}
+
+function renderPAGARIKPIs(){
+  var t=PAGARIF.length, tot=sum(PAGARIF,'total');
+  var der=PAGARIF.filter(function(d){return d.esDerechos;});
+  var srv=PAGARIF.filter(function(d){return !d.esDerechos;});
+  var presSi=PAGARIF.filter(function(d){return d.presup===true;}).length;
+  var conFact=srv.filter(function(d){return d.factura;}).length;
+  var conLlave=der.filter(function(d){return d.llave;}).length;
+  var items=[
+    {l:'Pagos registrados',v:t,s:'filas en la hoja',c:'#065A62',p:100},
+    {l:'Monto total (MXN)',v:fmt(tot),s:_pgMoney(tot),c:'#0891B2',p:100},
+    {l:'Derechos varios',v:fmt(sum(der,'total')),s:der.length+' trámites gubernamentales',c:'#7C3AED',p:pct(sum(der,'total'),tot)},
+    {l:'Servicios admin.',v:fmt(sum(srv,'total')),s:srv.length+' pagos',c:'#D97706',p:pct(sum(srv,'total'),tot)},
+    {l:'Presupuestado',v:pct(presSi,t)+'%',s:presSi+' de '+t+' pagos',c:'#059669',p:pct(presSi,t)},
+    {l:'Servicios con factura',v:conFact+'/'+srv.length,s:'tienen No. de factura',c:'#0A9AA6',p:pct(conFact,srv.length)},
+    {l:'Derechos con llave',v:conLlave+'/'+der.length,s:'tienen llave de pago',c:'#BE185D',p:pct(conLlave,der.length)},
+    {l:'Países',v:new Set(PAGARIF.map(function(d){return d.pais;})).size,s:'con pagos',c:'#64748B',p:0}
+  ];
+  H('rpg-kpis').innerHTML=items.map(function(k){
+    return'<div class="kpi" style="border-top-color:'+k.c+'"><div class="kl">'+k.l+'</div>'+
+      '<div class="kv" style="color:'+k.c+'">'+k.v+'</div><div class="ks">'+k.s+'</div>'+
+      '<div class="kb"><div class="kbf" style="width:'+k.p+'%;background:'+k.c+'"></div></div></div>';
+  }).join('');
+}
+
+function _pgGroup(arr,key){
+  var m={};arr.forEach(function(d){var k=d[key]||'Sin dato';m[k]=(m[k]||0)+d.total;});
+  return Object.keys(m).map(function(k){return{k:k,v:m[k]};}).sort(function(a,b){return b.v-a.v;});
+}
+
+function renderPAGARIDonut(){
+  var g=_pgGroup(PAGARIF,'cuenta');
+  var pal=['#065A62','#7C3AED','#D97706','#0891B2','#BE185D','#64748B'];
+  renderDonutConLeyenda({
+    canvasId:'rpg-donut',legendId:'rpg-donut-leg',
+    labels:g.map(function(x){return x.k;}),values:g.map(function(x){return Math.round(x.v);}),
+    colors:g.map(function(x,i){return pal[i%pal.length];}),centerSub:'MXN',
+    tooltipSuffix:function(l,v,t){return l+': '+_pgMoney(v)+' ('+pct(v,t)+'%)';},
+    legendClickable:false
+  });
+}
+
+function _pgBarOpts(){
+  return {responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},
+    tooltip:{callbacks:{label:function(c){return ' '+_pgMoney(c.parsed.y);}}}},
+    scales:{x:{grid:{display:false},ticks:{font:{size:9,weight:'bold'},color:'#374151'}},
+            y:{grid:{color:'#F1F5F9'},ticks:{font:{size:9},color:'#94A3B8',callback:function(v){return fmt(v);}}}}};
+}
+
+function renderPAGARIPais(){
+  var g=_pgGroup(PAGARIF,'pais');
+  dc('rpg-pais');
+  CH['rpg-pais']=new Chart(document.getElementById('rpg-pais').getContext('2d'),{type:'bar',
+    data:{labels:g.map(function(x){return x.k;}),datasets:[{data:g.map(function(x){return Math.round(x.v);}),backgroundColor:'#0A9AA6',borderRadius:6,borderSkipped:false}]},
+    options:_pgBarOpts()});
+}
+
+function renderPAGARIMes(){
+  var m={};
+  PAGARIF.forEach(function(d){if(d.anio&&d.mes){var k=d.anio+'-'+(d.mes<10?'0':'')+d.mes;m[k]=(m[k]||0)+d.total;}});
+  var ks=Object.keys(m).sort();
+  dc('rpg-mes');
+  CH['rpg-mes']=new Chart(document.getElementById('rpg-mes').getContext('2d'),{type:'bar',
+    data:{labels:ks.map(function(k){return MESES[parseInt(k.slice(5),10)-1]+' '+k.slice(2,4);}),
+          datasets:[{data:ks.map(function(k){return Math.round(m[k]);}),backgroundColor:'#065A62',borderRadius:6,borderSkipped:false}]},
+    options:_pgBarOpts()});
+}
+
+function renderPAGARITipo(){
+  var g=_pgGroup(PAGARIF,'tipo'), tot=sum(PAGARIF,'total');
+  var clrs=['#065A62','#059669','#7C3AED','#D97706','#0891B2','#6B7280','#BE185D'];
+  H('rpg-tipo-bars').innerHTML=g.map(function(x,i){
+    var p=pct(x.v,tot);
+    return'<div class="pr"><div class="pt"><span style="font-weight:700;font-size:11px">'+_pgEsc(x.k)+'</span>'+
+      '<span style="font-weight:800;color:'+clrs[i%7]+'">'+_pgMoney(x.v)+' <span style="font-size:9px;color:#94A3B8">('+p+'%)</span></span></div>'+
+      '<div class="pb"><div class="pbf" style="width:'+p+'%;background:'+clrs[i%7]+'"></div></div></div>';
+  }).join('')||'<div style="color:#94A3B8;font-size:11px">Sin datos</div>';
+}
+
+function renderPAGARIPaisPres(){
+  var paises=_pgGroup(PAGARIF,'pais').map(function(x){return x.k;});
+  var ser=function(f){return paises.map(function(p){return Math.round(sum(PAGARIF.filter(function(d){return d.pais===p&&f(d);}),'total'));});};
+  dc('rpg-pais-pres');
+  CH['rpg-pais-pres']=new Chart(document.getElementById('rpg-pais-pres').getContext('2d'),{type:'bar',
+    data:{labels:paises,datasets:[
+      {label:'Presupuestado',data:ser(function(d){return d.presup===true;}),backgroundColor:'#059669',stack:'a'},
+      {label:'No presupuestado',data:ser(function(d){return d.presup===false;}),backgroundColor:'#DC2626',stack:'a'},
+      {label:'Sin dato',data:ser(function(d){return d.presup===null;}),backgroundColor:'#CBD5E1',stack:'a',borderRadius:{topLeft:4,topRight:4}}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{font:{size:10,weight:'bold'},boxWidth:10,boxHeight:10}},
+               tooltip:{callbacks:{label:function(c){return ' '+c.dataset.label+': '+_pgMoney(c.parsed.y);}}}},
+      scales:{x:{grid:{display:false},ticks:{font:{size:9,weight:'bold'},color:'#374151'}},
+              y:{stacked:true,grid:{color:'#F1F5F9'},ticks:{font:{size:9},color:'#94A3B8',callback:function(v){return fmt(v);}}}}}});
+}
+
+function renderPAGARIResp(){
+  var g=_pgGroup(PAGARIF,'resp'), tot=sum(PAGARIF,'total');
+  var clrs=['#065A62','#059669','#7C3AED','#D97706','#0891B2','#6B7280','#BE185D'];
+  H('rpg-resp-bars').innerHTML=g.map(function(x,i){
+    var p=pct(x.v,tot);
+    return'<div class="pr"><div class="pt"><span style="font-weight:700;font-size:11px">'+_pgEsc(x.k)+'</span>'+
+      '<span style="font-weight:800;color:'+clrs[i%7]+'">'+_pgMoney(x.v)+' <span style="font-size:9px;color:#94A3B8">('+p+'%)</span></span></div>'+
+      '<div class="pb"><div class="pbf" style="width:'+p+'%;background:'+clrs[i%7]+'"></div></div></div>';
+  }).join('')||'<div style="color:#94A3B8;font-size:11px">Sin datos</div>';
+}
+
+function renderPAGARIDet(){
+  var q=((document.getElementById('rpg-srch')||{}).value||'').toLowerCase();
+  var rows=PAGARIF.filter(function(d){
+    if(!q)return true;
+    return [d.pais,d.resp,d.detalle,d.factura,d.tipo,d.cuenta,d.coment].join(' ').toLowerCase().indexOf(q)>=0;
+  });
+  setTC('rpg-det-cnt',rows.length+' registros');
+  H('rpg-det-body').innerHTML=rows.map(function(d){
+    var pr=d.presup===true?'Sí':(d.presup===false?'No':'—');
+    return'<tr><td>'+_pgEsc(d.pais)+'</td><td>'+_pgEsc(d.resp)+'</td><td>'+_pgEsc(d.cuenta)+'</td><td>'+_pgEsc(d.tipo)+'</td>'+
+      '<td>'+_pgEsc(d.detalle)+'</td><td>'+pr+'</td><td>'+_pgEsc(d.factura||'—')+'</td><td>'+_pgEsc(d.fFactura||'—')+'</td>'+
+      '<td>'+_pgMoney(d.mxn)+'</td><td>'+(d.usd?'US'+_pgMoney(d.usd):'')+'</td>'+
+      '<td>'+_pgMoney(d.total)+(d.totalEstimado?' <span title="Estimado con TC '+PAGARI_TC+'" style="color:#D97706">*</span>':'')+'</td>'+
+      '<td>'+_pgEsc(d.op||'—')+'</td><td>'+_pgEsc(d.fPago||'—')+'</td><td>'+_pgEsc(d.llave||'—')+'</td><td>'+_pgEsc(d.coment||'')+'</td></tr>';
+  }).join('');
+}
+
 function cargarDatosEnVivo(){
   mostrarCargando(true);
   var sello=document.getElementById('sello-actualizacion');
@@ -7132,7 +7454,8 @@ function cargarDatosEnVivo(){
     fetch(WORKER_URL+'/?sheet=biologicos').then(function(r){return r.json();}).catch(function(){return {rows:[]};}),
     fetch(WORKER_URL+'/?sheet=nrr_productos').then(function(r){return r.json();}).catch(function(){return {rows:[]};}),
     fetch(WORKER_URL+'/?sheet=nrr_eventos').then(function(r){return r.json();}).catch(function(){return {rows:[]};}),
-    fetch(WORKER_URL+'/?sheet=nrr_ficha').then(function(r){return r.json();}).catch(function(){return {rows:[]};})
+    fetch(WORKER_URL+'/?sheet=nrr_ficha').then(function(r){return r.json();}).catch(function(){return {rows:[]};}),
+    fetch(WORKER_URL+'/?sheet=pagos_ari').then(function(r){return r.json();}).catch(function(){return {rows:[]};})
   ]).then(function(results){
     D   = transformARN(results[0].rows||[]);
     P   = transformPagos(results[1].rows||[]);
@@ -7144,6 +7467,11 @@ function cargarDatosEnVivo(){
       eventos:   transformNRREventos((results[6]&&results[6].rows)||[]),
       ficha:     transformNRRFicha((results[7]&&results[7].rows)||[])
     };
+
+    PAGARI = transformPagosARI((results[8]&&results[8].rows)||[]);
+    PAGARIF = PAGARI.records.slice();
+    initFiltrosPAGARI();
+    if(H('ari-sub-pagos').style&&H('ari-sub-pagos').style.display!=='none') renderPAGARI(); else setTC('rpg-info',PAGARIF.length+' pagos');
 
     // Reiniciar las marcas de "ya dibujado" y los datos filtrados
     if(typeof AFILTERED!=='undefined') AFILTERED=D.records.slice();
