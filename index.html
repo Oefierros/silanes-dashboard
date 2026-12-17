@@ -280,8 +280,7 @@ function alternarEstilo(){
 <!-- ══════ TABS PRINCIPALES ══════ -->
 <div class="main-tab-bar">
   <div class="main-tabs">
-    <button class="main-tab on" onclick="showUniverse('arn',this)">📋 Plan de Trabajo ARN</button>
-    <button class="main-tab" onclick="showUniverse('pag',this)">💳 Registro de Pagos</button>
+    <button class="main-tab on" onclick="showUniverse('arn',this)">📋 ARN</button>
     <button class="main-tab" onclick="showUniverse('ari',this)">🌎 ARI</button>
     <button class="main-tab" onclick="showUniverse('cmn',this)">🧪 Productos Nuevos</button>
     <button class="main-tab" onclick="showUniverse('bio',this)">🧬 Biológicos</button>
@@ -293,6 +292,16 @@ function alternarEstilo(){
      UNIVERSO 1: PLAN DE TRABAJO ARN
 ══════════════════════════════════════ -->
 <div id="uni-arn" class="universe on">
+  <!-- Selector de sub-universo ARN -->
+  <div class="arn-sub-bar" style="display:flex;gap:8px;padding:10px 16px 0">
+    <button class="arn-sub-btn on" onclick="showArnSub('plan',this)">📋 Plan de Trabajo ARN</button>
+    <button class="arn-sub-btn" onclick="showArnSub('pagos',this)">💳 Registro de Pagos</button>
+  </div>
+  <style>
+    .arn-sub-btn{background:#F1F5F9;border:1px solid #E2E8F0;border-radius:8px;padding:7px 16px;font-size:12px;font-weight:800;color:#475569;cursor:pointer}
+    .arn-sub-btn.on{background:#065A62;border-color:#065A62;color:#fff}
+  </style>
+  <div id="arn-sub-plan">
   <!-- Filtros ARN -->
   <div class="sub-hdr">
     <span style="font-size:10px;color:#94A3B8;font-weight:700">FILTROS:</span>
@@ -443,12 +452,12 @@ function alternarEstilo(){
       </tr></thead><tbody id="a-det-body"></tbody></table></div>
     </div>
   </div>
-</div>
+  </div><!-- /arn-sub-plan -->
 
 <!-- ══════════════════════════════════════
-     UNIVERSO 2: REGISTRO DE PAGOS
+     SUB-UNIVERSO ARN: REGISTRO DE PAGOS
 ══════════════════════════════════════ -->
-<div id="uni-pag" class="universe">
+<div id="arn-sub-pagos" style="display:none">
   <!-- Filtros Pagos -->
   <div class="sub-hdr">
     <span style="font-size:10px;color:#94A3B8;font-weight:700">FILTROS:</span>
@@ -642,7 +651,8 @@ function alternarEstilo(){
       </tr></thead><tbody id="p-det-body"></tbody></table></div>
     </div>
   </div>
-</div>
+</div><!-- /arn-sub-pagos -->
+</div><!-- /uni-arn -->
 
 <!-- ══ SCRIPTS ══ -->
 
@@ -3001,6 +3011,16 @@ function showCMNTab(which, btn){
   }
 }
 
+/* Sub-universos de ARN: Plan de Trabajo / Registro de Pagos */
+function showArnSub(which,btn){
+  document.getElementById('arn-sub-plan').style.display=(which==='plan')?'':'none';
+  document.getElementById('arn-sub-pagos').style.display=(which==='pagos')?'':'none';
+  document.querySelectorAll('.arn-sub-btn').forEach(function(b){b.classList.remove('on');});
+  if(btn)btn.classList.add('on');
+  var k=(which==='pagos')?'pag':'arn';
+  if(!_rendered[k]){_rendered[k]=true;if(k==='pag')renderPAG();else renderARN();}
+}
+
 function showUniverse(id,btn){
   document.querySelectorAll('.universe').forEach(function(u){u.classList.remove('on');});
   document.querySelectorAll('.main-tab').forEach(function(b){b.classList.remove('on');});
@@ -3013,7 +3033,6 @@ function showUniverse(id,btn){
   if(!_rendered[id]){
     _rendered[id]=true;
     if(id==='arn') renderARN();
-    else if(id==='pag') renderPAG();
     else if(id==='ari') renderARI();
     else if(id==='bio') renderBIO();
     else if(id==='nrr') renderNRR();
@@ -3080,13 +3099,13 @@ function rnResetInactividad(){
 
 /* ── NAVEGACIÓN ARN ── */
 function showARNTab(id,btn){
-  subTab('a-pg-',['ov','an','eq','al','dt'],'#uni-arn',id,btn);
+  subTab('a-pg-',['ov','an','eq','al','dt'],'#arn-sub-plan',id,btn);
   lazyFlush('arn-'+id);
 }
 
 /* ── NAVEGACIÓN PAGOS ── */
 function showPAGTab(id,btn){
-  subTab('p-pg-',['ov','mes','tram','resp','presup','llaves','det'],'#uni-pag',id,btn);
+  subTab('p-pg-',['ov','mes','tram','resp','presup','llaves','det'],'#arn-sub-pagos',id,btn);
   lazyFlush('pag-'+id);
   if(id==='presup'&&typeof renderPAGPresup==='function') renderPAGPresup();
 }
@@ -7770,8 +7789,12 @@ function cargarDatosEnVivo(){
       if(u.classList.contains('on')) activeUni=u.id.replace('uni-','');
     });
     _rendered[activeUni]=true;
-    if(activeUni==='arn'&&typeof renderARN==='function') renderARN();
-    else if(activeUni==='pag'&&typeof renderPAG==='function') renderPAG();
+    if(activeUni==='arn'){
+      /* ARN tiene dos sub-universos: se dibuja solo el que está a la vista */
+      var pagVisible=document.getElementById('arn-sub-pagos').style.display!=='none';
+      if(pagVisible){_rendered.pag=true;if(typeof renderPAG==='function')renderPAG();}
+      else if(typeof renderARN==='function')renderARN();
+    }
     else if(activeUni==='ari'&&typeof renderARI==='function') renderARI();
     else if(activeUni==='rn'&&typeof renderRN==='function'){ if(RN_UNLOCKED) renderRN(); else rnLockShow(true); }
 
