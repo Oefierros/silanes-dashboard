@@ -90,6 +90,23 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;b
 .kpi{background:#fff;border-radius:12px;padding:13px 15px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 2px 8px rgba(15,23,42,.05);border:1px solid #EEF2F6;border-top:4px solid;transition:box-shadow .18s,transform .18s}
 .kpi:hover{box-shadow:0 4px 16px rgba(15,23,42,.09);transform:translateY(-1px)}
 .kl{font-size:9px;font-weight:800;color:#94A3B8;text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px}
+.kp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:16px}
+.kp-panel{background:#fff;border-radius:14px;padding:16px 18px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 2px 8px rgba(15,23,42,.05);border:1px solid #EEF2F6;border-top:4px solid var(--kc,#065A62)}
+.kp-ttl{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#64748B;margin-bottom:10px}
+.kp-hero{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
+.kp-big{font-size:40px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;color:var(--kc,#065A62)}
+.kp-cap{font-size:11px;color:#64748B;font-weight:600}
+.kp-stack{display:flex;height:12px;border-radius:7px;overflow:hidden;background:#F1F5F9;margin:10px 0 12px}
+.kp-stack>div{height:100%}
+.kp-row{padding:7px 0;border-top:1px solid #F1F5F9}
+.kp-row:first-of-type{border-top:0}
+.kp-rt{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#334155}
+.kp-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.kp-rv{margin-left:auto;font-size:18px;font-weight:900;font-variant-numeric:tabular-nums}
+.kp-rp{font-size:10px;color:#94A3B8;font-weight:700;min-width:34px;text-align:right}
+.kp-sub{font-size:10px;color:#94A3B8;margin:2px 0 0 17px;line-height:1.35}
+.kp-bar{height:4px;border-radius:3px;background:#F1F5F9;margin:5px 0 0 17px;overflow:hidden}
+.kp-bar>div{height:100%;border-radius:3px}
 .kv{font-size:27px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .ks{font-size:10.5px;color:#64748B;margin-top:4px}
 .kb{height:4px;background:#EEF2F6;border-radius:3px;margin-top:8px}
@@ -321,7 +338,7 @@ function alternarEstilo(){
   </div>
   <!-- ARN: Resumen -->
   <div id="a-pg-ov" class="pg">
-    <div class="g4" id="a-kpis"></div>
+    <div class="kp-grid" id="a-kpis"></div>
     <div class="g2">
       <div class="card">
         <div class="ct">Índice de Salud Regulatoria<span class="help-ico">i</span><span class="help-tip">Mide el desempeño global del plan ARN: (A tiempo + Prevenciones contestadas) ÷ (A tiempo + Ingresados tarde + Atrasados + Prevenciones contestadas). Los pendientes, reprogramados y cancelados no cuentan porque aún no son cumplimiento ni incumplimiento. Verde (60% o más) = aceptable; ámbar (40–59%) = en riesgo; rojo = urgente.</span></div>
@@ -3375,22 +3392,34 @@ function renderARNKPIs(){
   var porAnio={};otros.forEach(function(d){var y=arnAnio(d.fpo||d.fp);porAnio[y]=(porAnio[y]||0)+1;});
   var desglose=Object.keys(porAnio).sort().map(function(y){return y+': '+porAnio[y];}).join(' · ')||'ninguno';
   var prevK=arnPrevRecs(ys);
-  var items=[
-    {l:'Total Trámites',v:t,s:'del filtro actual',c:'#065A62',p:100},
-    {l:'Aprobados',v:ap,s:pct(ap,t)+'% del total',c:'#059669',p:pct(ap,t)},
-    {l:'Resueltos de otros años',v:otros.length,s:'planeados en otro año, resueltos en '+ys.join('/')+' · '+desglose,c:'#0F766E',p:otros.length?100:0},
-    {l:'Prevenciones contestadas',v:prevK.length,s:'actividad adicional del equipo en '+ys.join('/'),c:'#0369A1',p:prevK.length?100:0},
-    {l:'A Tiempo',v:at,s:pct(at,med)+'% de los '+med+' medibles',c:'#059669',p:pct(at,med)},
-    {l:'Ingresados Tarde',v:tarde,s:(tardeCritico>0?('⚠ '+tardeCritico+' crítico'+(tardeCritico===1?'':'s')+' (+180d)'):'0 críticos (+180d)')+' · '+pct(tarde,med)+'% de los medibles',c:tardeCritico>0?'#DC2626':'#D97706',p:pct(tarde,med)},
-    {l:'Atrasados',v:atr,s:pct(atr,med)+'% de los medibles · vencidos sin ingresar',c:'#D97706',p:pct(atr,med)},
-    {l:'Reprogramados',v:rp,s:pct(rp,t)+'% del total',c:'#7C3AED',p:pct(rp,t)},
-    {l:'Pendientes',v:pe,s:'dentro de plazo, sin ingresar',c:'#0A9AA6',p:pct(pe,t)},
-    {l:'Cancelados',v:ca,s:'fuera del plan',c:'#6B7280',p:pct(ca,t)},
-    {l:'Presupuestados',v:pr,s:pct(pr,t)+'% · de '+t+' trámites',c:'#0891B2',p:pct(pr,t)},
-  ];
-  H('a-kpis').innerHTML=items.map(function(k){
-    return '<div class="kpi" style="border-top-color:'+k.c+'"><div class="kl">'+k.l+'</div><div class="kv" style="color:'+k.c+'">'+k.v+'</div><div class="ks">'+k.s+'</div><div class="kb"><div class="kbf" style="width:'+k.p+'%;background:'+k.c+'"></div></div></div>';
-  }).join('');
+  var row=function(l,v,c,pc,sub,p){
+    return '<div class="kp-row"><div class="kp-rt"><span class="kp-dot" style="background:'+c+'"></span>'+l+
+      '<span class="kp-rv" style="color:'+c+'">'+v+'</span>'+(pc===null?'':'<span class="kp-rp">'+pc+'%</span>')+'</div>'+
+      (sub?'<div class="kp-sub">'+sub+'</div>':'')+
+      (p===null?'':'<div class="kp-bar"><div style="width:'+p+'%;background:'+c+'"></div></div>')+'</div>';
+  };
+  var seg=function(n,c,tip){return n?'<div style="width:'+(n*100/med)+'%;background:'+c+'" title="'+tip+'"></div>':'';};
+  var yTxt=ys.join('/');
+  /* Panel 1 — el plan */
+  var p1='<div class="kp-panel" style="--kc:#065A62"><div class="kp-ttl">📋 Plan de trabajo</div>'+
+    '<div class="kp-hero"><span class="kp-big">'+t+'</span><span class="kp-cap">trámites en el filtro actual</span></div>'+
+    row('Aprobados',ap,'#059669',pct(ap,t),null,pct(ap,t))+
+    row('Presupuestados',pr,'#0891B2',pct(pr,t),null,pct(pr,t))+
+    row('Cancelados',ca,'#6B7280',pct(ca,t),'fuera del plan',pct(ca,t))+'</div>';
+  /* Panel 2 — cumplimiento medible */
+  var p2='<div class="kp-panel" style="--kc:#059669"><div class="kp-ttl">✅ Cumplimiento</div>'+
+    '<div class="kp-hero"><span class="kp-big">'+pct(at,med)+'%</span><span class="kp-cap">a tiempo · de '+med+' trámites medibles</span></div>'+
+    '<div class="kp-stack">'+seg(at,'#059669','A tiempo: '+at)+seg(tarde,'#DC2626','Ingresados tarde: '+tarde)+seg(atr,'#D97706','Atrasados: '+atr)+'</div>'+
+    row('A tiempo',at,'#059669',pct(at,med),'ingresados en o antes de su fecha',null)+
+    row('Ingresados tarde',tarde,tardeCritico>0?'#DC2626':'#DC2626',pct(tarde,med),(tardeCritico>0?'⚠ '+tardeCritico+' crítico'+(tardeCritico===1?'':'s')+' (+180 días)':'0 críticos (+180 días)'),null)+
+    row('Atrasados',atr,'#D97706',pct(atr,med),'vencidos sin ingresar',null)+'</div>';
+  /* Panel 3 — movimiento y actividad adicional */
+  var p3='<div class="kp-panel" style="--kc:#7C3AED"><div class="kp-ttl">🔄 Movimiento y actividad extra · '+yTxt+'</div>'+
+    row('Reprogramados',rp,'#7C3AED',pct(rp,t),'con nueva fecha, aún sin ingresar',null)+
+    row('Pendientes',pe,'#0A9AA6',pct(pe,t),'dentro de plazo, sin ingresar',null)+
+    row('Prevenciones contestadas',prevK.length,'#0369A1',null,'actividad adicional del equipo',null)+
+    row('Resueltos de otros años',otros.length,'#0F766E',null,'planeados en otro año, resueltos en '+yTxt+' · '+desglose,null)+'</div>';
+  H('a-kpis').innerHTML=p1+p2+p3;
 }
 
 /* Velocímetro semicircular con zonas de color (rojo/ámbar/verde) dibujado directo en canvas */
