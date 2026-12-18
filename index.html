@@ -324,7 +324,7 @@ function alternarEstilo(){
     <div class="g4" id="a-kpis"></div>
     <div class="g2">
       <div class="card">
-        <div class="ct">Índice de Salud Regulatoria<span class="help-ico">i</span><span class="help-tip">Mide el desempeño global del plan ARN: A tiempo ÷ (A tiempo + Ingresados tarde + Atrasados). Los pendientes, reprogramados y cancelados no cuentan porque aún no son cumplimiento ni incumplimiento. Verde (60% o más) = aceptable; ámbar (40–59%) = en riesgo; rojo = urgente.</span></div>
+        <div class="ct">Índice de Salud Regulatoria<span class="help-ico">i</span><span class="help-tip">Mide el desempeño global del plan ARN: (A tiempo + Prevenciones contestadas) ÷ (A tiempo + Ingresados tarde + Atrasados + Prevenciones contestadas). Los pendientes, reprogramados y cancelados no cuentan porque aún no son cumplimiento ni incumplimiento. Verde (60% o más) = aceptable; ámbar (40–59%) = en riesgo; rojo = urgente.</span></div>
         <div style="display:flex;flex-direction:column;align-items:center">
           <canvas id="a-gauge" width="220" height="130"></canvas>
           <div id="a-gauge-txt" style="font-size:12px;color:#64748B;margin-top:6px;text-align:center"></div>
@@ -447,7 +447,7 @@ function alternarEstilo(){
         <span id="a-det-cnt" style="font-size:11px;font-weight:700;color:#0A9AA6"></span>
       </div>
       <div class="tw"><table><thead><tr>
-        <th>Producto</th><th>RS</th><th>Tipo</th><th>Descripción</th><th>Estado</th><th>Cumplimiento</th>
+        <th>Producto</th><th>RS</th><th>Tipo</th><th>Descripción</th><th>Estado COFEPRIS</th><th>Cumpl. regulatorio</th><th>Cumplimiento</th>
         <th>Responsable</th><th>F.Planeada</th><th title="Nueva fecha reprogramada: si tiene fecha, el Δ y el atraso se miden contra ella">F.Reprog.</th><th title="Respecto al año del filtro Años (o el año en curso si no hay filtro): llega de otro año, sale a otro año o se queda">Movimiento</th><th>F.Ingreso</th><th>F.Resolución</th><th>Δ días</th><th>Presup.</th><th>Monto</th>
       </tr></thead><tbody id="a-det-body"></tbody></table></div>
     </div>
@@ -3242,27 +3242,46 @@ function arnBioDelAnio(ys){
     return ys.indexOf(d.anioIngreso)>=0 && !/cancel|desist|desech/i.test(d.estado||'');
   }).length;
 }
+/* ── Prevenciones contestadas (columna "Cumplimiento Regulatorio") ──
+   Cada prevención contestada es una actividad ADICIONAL del responsable: suma como actividad hecha en su efectividad.
+   Se cuenta en el año de "Fecha Respuesta" (si no hay, "Fecha Prevención"; si tampoco, la fecha planeada vigente). */
+function arnNorm(x){return String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
+function arnEsPrev(d){var c=arnNorm(d.cr);return c.indexOf('prevencion')>=0&&c.indexOf('contestad')>=0;}
+function arnPrevAnio(d){return arnAnio(d.fresp||d.fprev||d.fp);}
+function arnPrevRecs(ys){
+  var ft=msGet('a-ft'), fr=msGet('a-fr');
+  return ((D&&D.records)||[]).filter(function(d){
+    if(!arnEsPrev(d))return false;
+    if(ft.length&&ft.indexOf(d.t)<0)return false;
+    if(fr.length&&fr.indexOf(d.r)<0)return false;
+    return ys.indexOf(arnPrevAnio(d))>=0;
+  });
+}
 var ARN_RESP_ORDEN=['Ivan Torres Martinez','Itzel Flores Portilla','Karla Cristina Jiménez García','Monica Mezquita Alcocer','Alejandro Oviedo Becerril'];
 var ARN_RESP_BIO='Karla Cristina';   /* a Karla se le contabilizan los biológicos */
 /* Datos por responsable a partir de lo FILTRADO (respeta año, tipo, responsable...) */
 function arnRespData(){
   var ys=arnYearsRef(), fr=msGet('a-fr'), ft=msGet('a-ft');
   var bio=arnBioDelAnio(ys);
+  var prevAll=arnPrevRecs(ys);
   var nombres=ARN_RESP_ORDEN.slice();
-  AFILTERED.forEach(function(d){if(d.r&&nombres.indexOf(d.r)<0)nombres.push(d.r);});
+  AFILTERED.concat(prevAll).forEach(function(d){if(d.r&&nombres.indexOf(d.r)<0)nombres.push(d.r);});
   var out=[];
   nombres.forEach(function(rn){
     var sub=AFILTERED.filter(function(r){return r.r===rn;});
     var esKarla=rn.indexOf(ARN_RESP_BIO)===0;
     var bioR=(esKarla&&!ft.length&&(!fr.length||fr.indexOf(rn)>=0))?bio:0;
-    if(!sub.length&&!bioR)return;
+    var prev=prevAll.filter(function(r){return r.r===rn;}).length;
+    if(!sub.length&&!bioR&&!prev)return;
     var n=function(c){return sub.filter(function(r){return r.c===c;}).length;};
     var aT=n('A tiempo'), ta=n('Ingresado tarde'), at=n('Atrasado');
     var medibles=aT+ta+at;
     var parts=rn.split(' ');
     out.push({name:rn,short:parts[0]+' '+(parts[1]?parts[1][0]+'.':''),initials:parts[0][0]+(parts[1]?parts[1][0]:''),
       total:sub.length,aTiempo:aT,tarde:ta,atrasado:at,pendiente:n('Pendiente'),reprogramado:n('Reprogramado'),cancelado:n('Cancelado'),
-      medibles:medibles,efect:medibles?Math.round(aT*100/medibles):null,
+      prev:prev,medibles:medibles,
+      /* efectividad = (a tiempo + prevenciones contestadas) ÷ (a tiempo + tarde + atrasados + prevenciones contestadas) */
+      efect:(medibles+prev)?Math.round((aT+prev)*100/(medibles+prev)):null,
       entran:sub.filter(function(r){return r.c!=='Cancelado'&&arnMov(r,ys)==='entra';}).length,
       salen:sub.filter(function(r){return r.c!=='Cancelado'&&arnMov(r,ys)==='sale';}).length,
       bio:bioR,ys:ys});
@@ -3341,16 +3360,33 @@ function renderARNKPIs(){
   var tardeCritico=tardeRecs.filter(function(d){var dif=d.fp&&d.fi?dd(d.fp,d.fi):null;return dif!==null&&dif>ARN_DIAS_CRITICO;}).length;
   var pr=AFILTERED.filter(function(d){return d.presupuestado==='Si'||d.presupuestado==='SI';}).length;
   var mn=AFILTERED.reduce(function(s,d){return s+(d.monto||0);},0);
+  /* Cumplimiento medible = A tiempo + Ingresados tarde + Atrasados (pendientes, reprogramados y cancelados aún no cuentan) */
+  var med=at+tarde+atr;
+  /* Resueltos en el año de referencia pero planeados originalmente en OTRO año (no depende del filtro de año:
+     un trámite de 2025 resuelto en 2026 no aparece al filtrar 2026, por eso se calcula sobre todos los registros) */
+  var ys=arnYearsRef(), ftK=msGet('a-ft'), frK=msGet('a-fr');
+  var otros=D.records.filter(function(d){
+    if(!d.fr)return false;
+    if(ftK.length&&ftK.indexOf(d.t)<0)return false;
+    if(frK.length&&frK.indexOf(d.r)<0)return false;
+    var yoK=arnAnio(d.fpo||d.fp);
+    return yoK!==null && ys.indexOf(arnAnio(d.fr))>=0 && ys.indexOf(yoK)<0;   /* sin fecha planeada no se puede saber de qué año es */
+  });
+  var porAnio={};otros.forEach(function(d){var y=arnAnio(d.fpo||d.fp);porAnio[y]=(porAnio[y]||0)+1;});
+  var desglose=Object.keys(porAnio).sort().map(function(y){return y+': '+porAnio[y];}).join(' · ')||'ninguno';
+  var prevK=arnPrevRecs(ys);
   var items=[
-    {l:'Total Trámites',v:t,s:'Plan 2025–2030',c:'#065A62',p:100},
+    {l:'Total Trámites',v:t,s:'del filtro actual',c:'#065A62',p:100},
     {l:'Aprobados',v:ap,s:pct(ap,t)+'% del total',c:'#059669',p:pct(ap,t)},
-    {l:'A Tiempo',v:at,s:'ingresados antes de fecha',c:'#059669',p:pct(at,t)},
-    {l:'Ingresados Tarde',v:tarde,s:(tardeCritico>0?('⚠ '+tardeCritico+' crítico'+(tardeCritico===1?'':'s')+' (+180d)'):'0 críticos (+180d)')+' · '+pct(tarde,t)+'% del total',c:tardeCritico>0?'#DC2626':'#D97706',p:pct(tarde,t)},
-    {l:'Atrasados',v:atr,s:'vencidos sin ingresar',c:'#D97706',p:pct(atr,t)},
+    {l:'Resueltos de otros años',v:otros.length,s:'planeados en otro año, resueltos en '+ys.join('/')+' · '+desglose,c:'#0F766E',p:otros.length?100:0},
+    {l:'Prevenciones contestadas',v:prevK.length,s:'actividad adicional del equipo en '+ys.join('/'),c:'#0369A1',p:prevK.length?100:0},
+    {l:'A Tiempo',v:at,s:pct(at,med)+'% de los '+med+' medibles',c:'#059669',p:pct(at,med)},
+    {l:'Ingresados Tarde',v:tarde,s:(tardeCritico>0?('⚠ '+tardeCritico+' crítico'+(tardeCritico===1?'':'s')+' (+180d)'):'0 críticos (+180d)')+' · '+pct(tarde,med)+'% de los medibles',c:tardeCritico>0?'#DC2626':'#D97706',p:pct(tarde,med)},
+    {l:'Atrasados',v:atr,s:pct(atr,med)+'% de los medibles · vencidos sin ingresar',c:'#D97706',p:pct(atr,med)},
     {l:'Reprogramados',v:rp,s:pct(rp,t)+'% del total',c:'#7C3AED',p:pct(rp,t)},
-    {l:'Pendientes',v:pe,s:'por resolver',c:'#D97706',p:pct(pe,t)},
+    {l:'Pendientes',v:pe,s:'dentro de plazo, sin ingresar',c:'#0A9AA6',p:pct(pe,t)},
     {l:'Cancelados',v:ca,s:'fuera del plan',c:'#6B7280',p:pct(ca,t)},
-    {l:'Presupuestados',v:pr,s:'de '+t+' totales',c:'#0891B2',p:pct(pr,t)},
+    {l:'Presupuestados',v:pr,s:pct(pr,t)+'% · de '+t+' trámites',c:'#0891B2',p:pct(pr,t)},
   ];
   H('a-kpis').innerHTML=items.map(function(k){
     return '<div class="kpi" style="border-top-color:'+k.c+'"><div class="kl">'+k.l+'</div><div class="kv" style="color:'+k.c+'">'+k.v+'</div><div class="ks">'+k.s+'</div><div class="kb"><div class="kbf" style="width:'+k.p+'%;background:'+k.c+'"></div></div></div>';
@@ -3416,8 +3452,9 @@ function renderARNGauge(){
   var atr=AFILTERED.filter(function(d){return d.c==='Atrasado';}).length;
   var pe=AFILTERED.filter(function(d){return d.c==='Pendiente';}).length;
   var tarde=AFILTERED.filter(function(d){return d.c==='Ingresado tarde';}).length;
-  var medibles=at+tarde+atr;
-  var sp=medibles?pct(at,medibles):0;
+  var prevG=arnPrevRecs(arnYearsRef()).length;   /* prevenciones contestadas: actividad adicional hecha */
+  var medibles=at+tarde+atr+prevG;
+  var sp=medibles?pct(at+prevG,medibles):0;
   var col=sp>=60?'#059669':sp>=40?'#D97706':'#DC2626';
   drawGaugeARN(sp,col);
   setTC('a-gauge-txt',sp>=60?'Desempeño aceptable':sp>=40?'Desempeño en riesgo':'Requiere atención urgente');
@@ -3523,18 +3560,19 @@ function renderARNResp(){
   dc('a-resp');var c1=document.getElementById('a-resp').getContext('2d');
   CH['a-resp']=new Chart(c1,{type:'doughnut',data:{labels:rd.map(function(r){return r.short;}),datasets:[{data:rd.map(function(r){return r.total+r.bio;}),backgroundColor:rd.map(function(r){return r.color;}),borderWidth:3,borderColor:'#fff',hoverOffset:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:10,weight:'bold'},boxWidth:10,padding:8}}}}});
   dc('a-rc');var c2=document.getElementById('a-rc').getContext('2d');
-  CH['a-rc']=new Chart(c2,{type:'bar',data:{labels:rd.map(function(r){return r.short;}),datasets:[{label:'A tiempo',data:rd.map(function(r){return r.aTiempo;}),backgroundColor:'#059669',stack:'a'},{label:'Ingresado tarde',data:rd.map(function(r){return r.tarde;}),backgroundColor:'#DC2626',stack:'a'},{label:'Atrasado',data:rd.map(function(r){return r.atrasado;}),backgroundColor:'#D97706',stack:'a'},{label:'Reprogramado',data:rd.map(function(r){return r.reprogramado;}),backgroundColor:'#7C3AED',stack:'a'},{label:'Pendiente',data:rd.map(function(r){return r.pendiente;}),backgroundColor:'#0A9AA6',stack:'a'},{label:'Biológicos '+yTxt,data:rd.map(function(r){return r.bio;}),backgroundColor:'#BE185D',borderRadius:{topLeft:4,topRight:4},stack:'a'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{font:{size:10,weight:'bold'},boxWidth:10}}},scales:{x:{grid:{display:false},ticks:{font:{size:10,weight:'bold'},color:'#374151'}},y:{grid:{color:'#F1F5F9'},ticks:{font:{size:10},color:'#94A3B8'}}}}});
+  CH['a-rc']=new Chart(c2,{type:'bar',data:{labels:rd.map(function(r){return r.short;}),datasets:[{label:'A tiempo',data:rd.map(function(r){return r.aTiempo;}),backgroundColor:'#059669',stack:'a'},{label:'Ingresado tarde',data:rd.map(function(r){return r.tarde;}),backgroundColor:'#DC2626',stack:'a'},{label:'Atrasado',data:rd.map(function(r){return r.atrasado;}),backgroundColor:'#D97706',stack:'a'},{label:'Reprogramado',data:rd.map(function(r){return r.reprogramado;}),backgroundColor:'#7C3AED',stack:'a'},{label:'Pendiente',data:rd.map(function(r){return r.pendiente;}),backgroundColor:'#0A9AA6',stack:'a'},{label:'Prevenciones contestadas '+yTxt,data:rd.map(function(r){return r.prev;}),backgroundColor:'#0369A1',stack:'a'},{label:'Biológicos '+yTxt,data:rd.map(function(r){return r.bio;}),backgroundColor:'#BE185D',borderRadius:{topLeft:4,topRight:4},stack:'a'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{font:{size:10,weight:'bold'},boxWidth:10}}},scales:{x:{grid:{display:false},ticks:{font:{size:10,weight:'bold'},color:'#374151'}},y:{grid:{color:'#F1F5F9'},ticks:{font:{size:10},color:'#94A3B8'}}}}});
   var box=function(lbl,val,col,tip){return'<div title="'+tip+'" style="background:#F8FAFC;border-radius:8px;padding:8px;text-align:center;flex:1"><div style="font-size:18px;font-weight:900;color:'+col+'">'+val+'</div><div style="font-size:9px;color:#94A3B8;font-weight:700;text-transform:uppercase;margin-top:2px">'+lbl+'</div></div>';};
   H('a-resp-cards').innerHTML=rd.map(function(r){
     var y=r.ys.join('/');
     var efTxt=r.efect===null?'—':r.efect+'%';
     var fila2=box('↘ Llegaron a '+y,r.entran,'#7C3AED','Reprogramados de otros años cuya nueva fecha cae en '+y+': trabajo que les llegó de otros años')+
               box('↗ Salieron de '+y,r.salen,'#BE185D','Trámites planeados en '+y+' que se reprogramaron a otro año')+
+              (r.prev?box('📨 Prevenciones contestadas '+y,r.prev,'#0369A1','Prevenciones que contestó en '+y+' (columna Cumplimiento Regulatorio). Cada una es una actividad adicional y suma a su efectividad'):'')+
               (r.bio?box('🧬 Biológicos '+y,r.bio,'#BE185D','Lotes biológicos con año de ingreso '+y+' (sin cancelados), contabilizados a este responsable'):'');
     return'<div style="background:#fff;border-radius:12px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.07);border-left:5px solid '+r.color+'">'+
       '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><div style="width:42px;height:42px;border-radius:50%;background:'+r.color+';display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:900;color:#fff;flex-shrink:0">'+r.initials+'</div>'+
       '<div><div style="font-weight:800;font-size:13px">'+r.name+'</div><div style="font-size:10px;color:#64748B">'+r.total+' trámites'+(r.bio?' + '+r.bio+' biológicos':'')+'</div></div>'+
-      '<div style="margin-left:auto;text-align:center" title="Efectividad = A tiempo ÷ (A tiempo + Ingresados tarde + Atrasados). Reprogramados y pendientes no cuentan."><div style="font-size:22px;font-weight:900;color:'+r.color+'">'+efTxt+'</div><div style="font-size:8px;color:#94A3B8;font-weight:800">EFECTIVIDAD</div><div style="font-size:8px;color:#94A3B8">'+r.aTiempo+' de '+r.medibles+' medibles</div></div></div>'+
+      '<div style="margin-left:auto;text-align:center" title="Efectividad = (A tiempo + Prevenciones contestadas) ÷ (A tiempo + Ingresados tarde + Atrasados + Prevenciones contestadas). Reprogramados y pendientes no cuentan."><div style="font-size:22px;font-weight:900;color:'+r.color+'">'+efTxt+'</div><div style="font-size:8px;color:#94A3B8;font-weight:800">EFECTIVIDAD</div><div style="font-size:8px;color:#94A3B8">'+(r.aTiempo+r.prev)+' de '+(r.medibles+r.prev)+' medibles'+(r.prev?' (incl. '+r.prev+' prev.)':'')+'</div></div></div>'+
       '<div style="display:flex;gap:6px">'+[['A tiempo',r.aTiempo,'#059669'],['Tarde',r.tarde,'#DC2626'],['Atrasados',r.atrasado,'#D97706'],['Reprogram.',r.reprogramado,'#7C3AED'],['Pendientes',r.pendiente,'#0A9AA6']].map(function(x){return box(x[0],x[1],x[2],'');}).join('')+'</div>'+
       '<div style="display:flex;gap:6px;margin-top:6px">'+fila2+'</div></div>';
   }).join('');
@@ -3708,7 +3746,7 @@ function renderARNDet(){
   var data=AFILTERED.filter(function(d){return!q||(d.p||'').toLowerCase().indexOf(q)>=0||(d.rs||'').toLowerCase().indexOf(q)>=0;});
   var ysDet=arnYearsRef();
   setTC('a-det-cnt',data.length+' registros');
-  H('a-det-body').innerHTML=data.map(function(d,i){var dif=d.fp&&d.fi?dd(d.fp,d.fi):null;var dc2=dif===null?'#CBD5E1':dif>0?'#DC2626':dif<0?'#059669':'#94A3B8';var dt=dif===null?'--':dif===0?'0d':dif>0?('+'+dif+'d'):(dif+'d');return'<tr style="background:'+(i%2===0?'#fff':'#FAFAFA')+'"><td style="font-weight:700;max-width:120px">'+d.p+'</td><td style="font-family:monospace;font-size:9px;color:#64748B;white-space:nowrap">'+(d.rs||'--')+'</td><td>'+badgeT(d.t,atc)+'</td><td style="color:#64748B">'+(d.d||'--')+'</td><td style="font-size:10px">'+(d.e||'--')+'</td><td>'+cumplBadge(d.c,dif)+'</td><td style="font-size:10px;white-space:nowrap">'+rs(d.r)+'</td><td style="font-family:monospace;font-size:10px;color:#64748B;white-space:nowrap'+(d.fn?';text-decoration:line-through;opacity:.7':'')+'">'+(d.fpo||'--')+'</td><td style="font-family:monospace;font-size:10px;white-space:nowrap;font-weight:'+(d.fn?'800':'400')+';color:'+(d.fn?'#7C3AED':'#CBD5E1')+'">'+(d.fn||'--')+'</td><td style="font-size:10px;white-space:nowrap">'+arnMovBadge(d,ysDet)+'</td><td style="font-family:monospace;font-size:10px;color:'+(d.fi?'#087A84':'#CBD5E1')+';white-space:nowrap">'+(d.fi||'--')+'</td><td style="font-family:monospace;font-size:10px;color:'+(d.fr?'#059669':'#CBD5E1')+';white-space:nowrap">'+(d.fr||'--')+'</td><td style="font-weight:800;color:'+dc2+';white-space:nowrap" title="'+(d.fn?'Δ contra la nueva fecha reprogramada ('+d.fn+')':'Δ contra la fecha planeada')+'">'+dt+(d.fn?' ↻':'')+'</td><td style="text-align:center;font-weight:700;color:'+(d.presupuestado==='Si'||d.presupuestado==='SI'?'#059669':'#CBD5E1')+'">'+(d.presupuestado==='Si'||d.presupuestado==='SI'?'✓':'·')+'</td><td style="font-weight:'+(d.monto?'700':'400')+';color:'+(d.monto?'#0F766E':'#CBD5E1')+';white-space:nowrap">'+(d.monto?'$'+d.monto.toLocaleString():'--')+'</td></tr>';}).join('');
+  H('a-det-body').innerHTML=data.map(function(d,i){var dif=d.fp&&d.fi?dd(d.fp,d.fi):null;var dc2=dif===null?'#CBD5E1':dif>0?'#DC2626':dif<0?'#059669':'#94A3B8';var dt=dif===null?'--':dif===0?'0d':dif>0?('+'+dif+'d'):(dif+'d');return'<tr style="background:'+(i%2===0?'#fff':'#FAFAFA')+'"><td style="font-weight:700;max-width:120px">'+d.p+'</td><td style="font-family:monospace;font-size:9px;color:#64748B;white-space:nowrap">'+(d.rs||'--')+'</td><td>'+badgeT(d.t,atc)+'</td><td style="color:#64748B">'+(d.d||'--')+'</td><td style="font-size:10px">'+(d.e||'--')+'</td><td style="font-size:10px;font-weight:700;color:'+(arnEsPrev(d)?'#0369A1':'#475569')+'">'+(d.cr||'--')+'</td><td>'+cumplBadge(d.c,dif)+'</td><td style="font-size:10px;white-space:nowrap">'+rs(d.r)+'</td><td style="font-family:monospace;font-size:10px;color:#64748B;white-space:nowrap'+(d.fn?';text-decoration:line-through;opacity:.7':'')+'">'+(d.fpo||'--')+'</td><td style="font-family:monospace;font-size:10px;white-space:nowrap;font-weight:'+(d.fn?'800':'400')+';color:'+(d.fn?'#7C3AED':'#CBD5E1')+'">'+(d.fn||'--')+'</td><td style="font-size:10px;white-space:nowrap">'+arnMovBadge(d,ysDet)+'</td><td style="font-family:monospace;font-size:10px;color:'+(d.fi?'#087A84':'#CBD5E1')+';white-space:nowrap">'+(d.fi||'--')+'</td><td style="font-family:monospace;font-size:10px;color:'+(d.fr?'#059669':'#CBD5E1')+';white-space:nowrap">'+(d.fr||'--')+'</td><td style="font-weight:800;color:'+dc2+';white-space:nowrap" title="'+(d.fn?'Δ contra la nueva fecha reprogramada ('+d.fn+')':'Δ contra la fecha planeada')+'">'+dt+(d.fn?' ↻':'')+'</td><td style="text-align:center;font-weight:700;color:'+(d.presupuestado==='Si'||d.presupuestado==='SI'?'#059669':'#CBD5E1')+'">'+(d.presupuestado==='Si'||d.presupuestado==='SI'?'✓':'·')+'</td><td style="font-weight:'+(d.monto?'700':'400')+';color:'+(d.monto?'#0F766E':'#CBD5E1')+';white-space:nowrap">'+(d.monto?'$'+d.monto.toLocaleString():'--')+'</td></tr>';}).join('');
 }
 
 /* ══════════════════════════════════════
@@ -5797,7 +5835,8 @@ function transformARN(rows){
     var fp = fn || fpo;
     var fi = _date(r['Fecha Ingreso']);
     var fr = _date(r['Fecha de Resolución']);
-    var estado = _clean(r['Estado']) || '';
+    /* En Smartsheet la columna se renombró a "Estado Cofepris" (antes "Estado"); se aceptan ambas */
+    var estado = _clean(r['Estado Cofepris']) || _clean(r['Estado']) || '';
 
     // Cumplimiento (misma lógica Python)
     var c;
@@ -5838,6 +5877,8 @@ function transformARN(rows){
       det: _clean(r['Detalle']),
       r: _clean(r['Responsable']),
       fp: fp, fpo: fpo, fn: fn, fi: fi, fr: fr,
+      fprev: _date(r['Fecha Prevención']), fresp: _date(r['Fecha Respuesta']),
+      cr: _clean(r['Cumplimiento Regulatorio']),   /* lo que ya hizo el equipo: Sometido, Prevención contestada... */
       presupuestado: _clean(r['Presupuestado']),
       monto: _money(r['Monto']),
       internacional: _clean(r['¿Impacta a Internacional?']),
