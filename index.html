@@ -324,12 +324,12 @@ function alternarEstilo(){
     <div class="g4" id="a-kpis"></div>
     <div class="g2">
       <div class="card">
-        <div class="ct">Índice de Salud Regulatoria<span class="help-ico">i</span><span class="help-tip">Mide el desempeño global del plan ARN. Calcula el porcentaje de trámites 'A tiempo' sobre el total filtrado. Verde alto = sano; ámbar/rojo = en riesgo.</span></div>
+        <div class="ct">Índice de Salud Regulatoria<span class="help-ico">i</span><span class="help-tip">Mide el desempeño global del plan ARN: A tiempo ÷ (A tiempo + Ingresados tarde + Atrasados). Los pendientes, reprogramados y cancelados no cuentan porque aún no son cumplimiento ni incumplimiento. Verde (60% o más) = aceptable; ámbar (40–59%) = en riesgo; rojo = urgente.</span></div>
         <div style="display:flex;flex-direction:column;align-items:center">
           <canvas id="a-gauge" width="220" height="130"></canvas>
           <div id="a-gauge-txt" style="font-size:12px;color:#64748B;margin-top:6px;text-align:center"></div>
         </div>
-        <div class="g3" id="a-gauge-stats" style="gap:8px;margin-top:12px"></div>
+        <div id="a-gauge-stats" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px"></div>
       </div>
       <div class="card" style="display:flex;flex-direction:column">
         <div class="ct">Cumplimiento General<span class="help-ico">i</span><span class="help-tip">Distribución de todos los trámites según su estatus de cumplimiento: A tiempo, Ingresado tarde, Atrasado, Pendiente, Reprogramado y Cancelado. Se calcula con la regla de Fecha planeada vs Fecha de ingreso; si el trámite tiene Nueva fecha reprogramada, se mide contra esa fecha (el atraso corre hasta que se cumpla).</span></div>
@@ -3410,17 +3410,18 @@ function drawGaugeARN(sp,col){
 }
 
 function renderARNGauge(){
-  var t=AFILTERED.length;
+  /* Salud = A tiempo ÷ (A tiempo + Ingresados tarde + Atrasados): misma regla que la efectividad por responsable.
+     Pendientes, reprogramados y cancelados no cuentan (aún no son cumplimiento ni incumplimiento). */
   var at=AFILTERED.filter(function(d){return d.c==='A tiempo';}).length;
-  var ap=AFILTERED.filter(function(d){return d.e==='Aprobado';}).length;
   var atr=AFILTERED.filter(function(d){return d.c==='Atrasado';}).length;
   var pe=AFILTERED.filter(function(d){return d.c==='Pendiente';}).length;
   var tarde=AFILTERED.filter(function(d){return d.c==='Ingresado tarde';}).length;
-  var sp=pct(at+ap,t);
+  var medibles=at+tarde+atr;
+  var sp=medibles?pct(at,medibles):0;
   var col=sp>=60?'#059669':sp>=40?'#D97706':'#DC2626';
   drawGaugeARN(sp,col);
   setTC('a-gauge-txt',sp>=60?'Desempeño aceptable':sp>=40?'Desempeño en riesgo':'Requiere atención urgente');
-  H('a-gauge-stats').innerHTML=[['A tiempo',at,'#059669'],['Atrasados',atr,'#DC2626'],['Pendientes',pe,'#D97706']].map(function(x){return '<div style="background:#F8FAFC;border-radius:8px;padding:8px;text-align:center"><div style="font-size:20px;font-weight:900;color:'+x[2]+'">'+x[1]+'</div><div style="font-size:9px;color:#94A3B8;font-weight:700;text-transform:uppercase;margin-top:2px">'+x[0]+'</div></div>';}).join('');
+  H('a-gauge-stats').innerHTML=[['A tiempo',at,'#059669'],['Ingresado tarde',tarde,'#DC2626'],['Atrasados',atr,'#D97706'],['Pendientes',pe,'#0A9AA6']].map(function(x){return '<div style="background:#F8FAFC;border-radius:8px;padding:8px;text-align:center"><div style="font-size:20px;font-weight:900;color:'+x[2]+'">'+x[1]+'</div><div style="font-size:9px;color:#94A3B8;font-weight:700;text-transform:uppercase;margin-top:2px">'+x[0]+'</div></div>';}).join('');
 }
 
 function renderARNCumpl(){
